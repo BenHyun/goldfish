@@ -10,6 +10,14 @@ idf_component_register(
                   esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_driver_ppa
                   esp_hal_usb esp_mm esp_timer esp_psram bus_timeout quirc wally
 )
+
+# A crash must never print or store RAM: it can hold seed or signing buffers.
+# Checked here so that no board, overlay or old local sdkconfig can bring it back.
+if(NOT CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT OR CONFIG_ESP_COREDUMP_ENABLE)
+    message(FATAL_ERROR
+        "Crash output is on. Set CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT=y and "
+        "CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y, or delete the old sdkconfig.")
+endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_ESP32P4)
 if(NOT CONFIG_GOLDFISH_USB_OFF)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_USB_SERIAL)
