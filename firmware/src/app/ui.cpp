@@ -492,10 +492,12 @@ static void build_home() {
     // (USB is power only): say so where a phone shows its radios.
     lv_obj_t *radios = text(scr, ICON_WIFI_OFF "  " ICON_BT_OFF, &inter_13, TEXT_3);
     lv_obj_align(radios, LV_ALIGN_TOP_LEFT, 8, 6);
+#ifndef GOLDFISH_USB_SERIAL   // the ESP32-P4's own USB port, unless it is turned off
     lv_obj_t *usb = lv_image_create(scr);
     lv_image_set_src(usb, &usb_off_13);
     lv_obj_update_layout(radios);
     lv_obj_align_to(usb, radios, LV_ALIGN_OUT_RIGHT_MID, 7, 0);
+#endif
     // Loading a seed you have: scan it or type it, grouped at the bottom.
     lv_obj_t *words = btn_ghost(scr, ICON_KEYBOARD "   Enter words", restore_cb, nullptr, TEXT);
     lv_obj_set_height(words, 48);
@@ -1814,8 +1816,12 @@ static void reboot_cb(lv_event_t *) { platform_reboot_to_bootloader(); }
 static void build_update() {
     lv_obj_t *scr = screen();
     lv_obj_align(text(scr, "Update firmware?", &rethink_24, TEXT), LV_ALIGN_TOP_MID, 0, 60);
-    lv_obj_align(para(scr, "It restarts as a USB drive for firmware.uf2 or the flasher page. Unplug to cancel."),
-                 LV_ALIGN_TOP_MID, 0, 100);
+#ifdef GOLDFISH_ESP32P4
+    const char *how = "The screen goes dark and it waits for a flasher on its USB port. Unplug to cancel.";
+#else
+    const char *how = "It restarts as a USB drive for firmware.uf2 or the flasher page. Unplug to cancel.";
+#endif
+    lv_obj_align(para(scr, how), LV_ALIGN_TOP_MID, 0, 100);
     bottom_pair(btn_ghost(scr, "Cancel", go_cb, GO(UI_HOME), TEXT), btn_primary(scr, "Restart", reboot_cb));
     show(scr);
 }

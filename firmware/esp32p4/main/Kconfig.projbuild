@@ -1,0 +1,20 @@
+menu "Goldfish"
+
+    config GOLDFISH_OLD_PANEL
+        bool "Old panel"
+        default n
+        help
+            Guition fits two JD9165 panels under the same board name, with
+            different settings. Turn this on if the screen stays blank or
+            shows stripes with the default.
+
+    config GOLDFISH_USB_OFF
+        bool "Disconnect the USB port while running"
+        default n
+        help
+            The ESP32-P4 has a USB serial and JTAG port in hardware, reachable
+            whatever the firmware does, and JTAG can read RAM. With this on,
+            the firmware disconnects it at start: the board can then only be
+            flashed after Update firmware, or with BOOT held while plugging in.
+
+endmenu

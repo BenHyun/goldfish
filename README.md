@@ -37,6 +37,7 @@ the website has [a prompt to hand your own coding agent](https://goldfish.getalb
 | Folder | What's in it |
 |---|---|
 | [`firmware/`](firmware) | PlatformIO firmware (RP2350, LVGL, libwally-core), desktop and browser simulators, tests |
+| [`firmware/esp32p4/`](firmware/esp32p4) | Experimental port to the Guition JC1060P470C_I_W_Y, a 7" ESP32-P4 board (ESP-IDF) |
 | [`companion/`](companion) | Dove (draft name), the wallet app for Goldfish (tried on Linux, scanning tested on a Mac; an untested Windows build): a watch-only single-sig or multisig wallet that has Goldfish sign over QR codes |
 | [`case/`](case) | Printed case in gcad: glass on top, press-fit, no screws, STL and STEP exports |
 | [`hardware/`](hardware) | Parts list and board notes |

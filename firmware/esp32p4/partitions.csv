@@ -1,0 +1,5 @@
+# One app and nothing else: no NVS, no filesystem, no OTA slot. Nothing is saved.
+# At 0x20000, where Kern has its app too: flashing this over Kern leaves what
+# Kern saved (at 0x11000 and 0xC20000) alone, for when Kern is flashed back.
+# Name,    Type, SubType, Offset,   Size
+factory,   app,  factory, 0x20000,  0x600000
