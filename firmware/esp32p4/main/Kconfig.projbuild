@@ -10,11 +10,12 @@ menu "Goldfish"
 
     config GOLDFISH_USB_OFF
         bool "Disconnect the USB port while running"
-        default n
+        default y
         help
             The ESP32-P4 has a USB serial and JTAG port in hardware, reachable
             whatever the firmware does, and JTAG can read RAM. With this on,
             the firmware disconnects it at start: the board can then only be
             flashed after Update firmware, or with BOOT held while plugging in.
+            Turn it off only for development, with test seeds.
 
 endmenu

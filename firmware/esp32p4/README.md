@@ -15,9 +15,13 @@ screen comes later.
   is compiled. Between power-on and that moment (the bootloader) the chip runs
   whatever is on it.
 - The ESP32-P4 has a USB serial and JTAG port in hardware, and JTAG can read
-  RAM. It stays on in this build, so the board can be flashed again without
-  opening it. `CONFIG_GOLDFISH_USB_OFF` disconnects it at start; Update firmware
-  then brings it back.
+  RAM. The firmware disconnects it at start, before a seed can be loaded, so
+  the cable only powers the board. `CONFIG_GOLDFISH_USB_OFF=n` keeps it on, for
+  development.
+- This isn't a lock on the chip. Whoever has the board in hand while a seed is
+  loaded can restart it into the ROM's download mode with its BOOT and RESET
+  buttons, and what was in the external RAM may still be readable then. Forget
+  the seed or unplug the board (and its battery) before leaving it.
 - Part of the app's memory is in the external PSRAM chip. As on the other
   board nothing is written to flash, and unplugging clears it.
 
@@ -38,6 +42,10 @@ idf.py build
 `.github/workflows/esp32p4.yml` does the same and uploads the bundle. Flash it
 with `idf.py flash`, with esptool (see `bundle.sh`), or with a web flasher that
 takes a ZIP with a `flasher_args.json`.
+
+With Goldfish on the board already, its USB port is off: tap the version at the
+top of Home, then Restart, and flash. If that can't be reached, hold BOOT while
+plugging the board in. Unplug it once after flashing.
 
 ## Where the hardware code comes from
 

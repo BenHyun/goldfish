@@ -32,8 +32,10 @@ static void radio_off() {
 }
 
 // The ROM's download mode, as if BOOT had been held: the USB port is a serial
-// port for a flasher again.
+// port for a flasher again. A restart may leave the USB block as it is, so its pads
+// are connected again here. Reached from Home only: no seed is loaded.
 void platform_reboot_to_bootloader() {
+    usb_serial_jtag_ll_phy_enable_pad(true);
     REG_SET_BIT(LP_SYSTEM_REG_SYS_CTRL_REG, LP_SYSTEM_REG_FORCE_DOWNLOAD_BOOT);
     esp_restart();
 }
@@ -76,6 +78,7 @@ extern "C" void app_main() {
     bus_timeout_disable();
     radio_off();
 #if CONFIG_GOLDFISH_USB_OFF
+    // JTAG on the USB port can read RAM: gone before there is a seed to read.
     usb_serial_jtag_ll_phy_enable_pad(false);
 #endif
 
