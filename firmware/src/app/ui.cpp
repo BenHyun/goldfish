@@ -525,12 +525,15 @@ static void build_home() {
     lv_obj_set_width(tag, LV_SIZE_CONTENT);
     lv_obj_align(tag, LV_ALIGN_TOP_MID, lx, ly + 128);
     // Which build this is, to compare with the one the flasher offers.
-    // Tapping it opens Update firmware: the case has no BOOT button.
+    // Tapping it opens Update firmware: the case has no BOOT button. The wide
+    // screen has room for a button that says so, below.
     lv_obj_t *ver = text(scr, FW_VERSION, &inter_13, TEXT_3);
     lv_obj_align(ver, LV_ALIGN_TOP_RIGHT, -8, 6);
-    lv_obj_add_flag(ver, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(ver, 12);
-    lv_obj_add_event_cb(ver, go_cb, LV_EVENT_CLICKED, GO(UI_UPDATE));
+    if (!WIDE) {
+        lv_obj_add_flag(ver, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_ext_click_area(ver, 12);
+        lv_obj_add_event_cb(ver, go_cb, LV_EVENT_CLICKED, GO(UI_UPDATE));
+    }
     // The board has no Wi-Fi or Bluetooth hardware, and this firmware has no USB stack
     // (USB is power only): say so where a phone shows its radios.
     lv_obj_t *radios = text(scr, ICON_WIFI_OFF "  " ICON_BT_OFF, &inter_13, TEXT_3);
@@ -558,6 +561,7 @@ static void build_home() {
     lv_obj_t *create = quiet_link(scr, ICON_DICE "  Create new seed", new_seed_cb, nullptr);
     if (WIDE) lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 68);
     else lv_obj_align(create, LV_ALIGN_BOTTOM_MID, 0, -4);
+    if (WIDE) lv_obj_align(quiet_link(scr, "Update firmware", go_cb, GO(UI_UPDATE)), LV_ALIGN_BOTTOM_MID, W / 4 - M / 2, -4);
     show(scr);
 }
 
@@ -1919,7 +1923,7 @@ static void build_update() {
     lv_obj_t *scr = screen();
     lv_obj_align(text(scr, "Update firmware?", &rethink_24, TEXT), LV_ALIGN_TOP_MID, 0, 60);
 #ifdef GOLDFISH_ESP32P4
-    const char *how = "The screen goes dark and it waits for a flasher on its USB port. Unplug to cancel.";
+    const char *how = "The screen goes dark and the USB port opens. Install from the flasher page, then unplug once. To cancel, just unplug.";
 #else
     const char *how = "It restarts as a USB drive for firmware.uf2 or the flasher page. Unplug to cancel.";
 #endif

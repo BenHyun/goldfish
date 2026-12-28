@@ -43,9 +43,9 @@ idf.py build
 with `idf.py flash`, with esptool (see `bundle.sh`), or with a web flasher that
 takes a ZIP with a `flasher_args.json`.
 
-With Goldfish on the board already, its USB port is off: tap the version at the
-top of Home, then Restart, and flash. If that can't be reached, hold BOOT while
-plugging the board in. Unplug it once after flashing.
+With Goldfish on the board already, its USB port is off: tap Update
+firmware on Home, then Restart, and flash. If that can't be reached, hold BOOT
+while plugging the board in. Unplug it once after flashing.
 
 ## Where the hardware code comes from
 
