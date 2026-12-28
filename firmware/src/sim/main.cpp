@@ -1,4 +1,5 @@
-// Desktop simulator: a 240x320 X11 window, mouse = touch.
+// Desktop simulator: a 240x320 X11 window, mouse = touch (512x300 with
+// -DGOLDFISH_WIDE, the layout of the 7" board).
 //
 //   pio run -e sim && .pio/build/sim/program
 //
@@ -21,6 +22,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "../app/qrscan.h"
+#include "../app/theme.h"
 #include "../app/ui.h"
 #include "../app/wallet.h"
 #include "../app/address_verify.h"
@@ -267,7 +269,7 @@ void platform_camera_rotate() {}
 bool platform_camera_still_average() { return still && getenv("SIM_DIM"); }
 
 // ------------------------------------------------------------ screenshots
-static uint8_t shot_buf[240 * 320 * 2];
+static uint8_t shot_buf[th::W * th::H * 2];
 static lv_display_t *shot_disp;
 
 static void pump(int ms) {
@@ -285,7 +287,7 @@ static bool save_ppm(const char *path) {
     if (!f) { perror(path); return false; }
     fprintf(f, "P6\n%d %d\n255\n", (int)lv_display_get_horizontal_resolution(shot_disp),
             (int)lv_display_get_vertical_resolution(shot_disp));   // 320 240 on a turned screen
-    for (int i = 0; i < 240 * 320; i++) {
+    for (int i = 0; i < th::W * th::H; i++) {
         uint16_t c = shot_buf[2 * i] | (shot_buf[2 * i + 1] << 8);
         uint8_t rgb[3] = {uint8_t((c >> 11) << 3), uint8_t(((c >> 5) & 0x3F) << 2), uint8_t((c & 0x1F) << 3)};
         fwrite(rgb, 1, 3, f);
@@ -314,7 +316,7 @@ static void sim_landscape() {
 }
 
 static void headless_display() {
-    shot_disp = lv_display_create(240, 320);
+    shot_disp = lv_display_create(th::W, th::H);
     lv_display_set_color_format(shot_disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(shot_disp, shot_buf, nullptr, sizeof(shot_buf), LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(shot_disp, [](lv_display_t *d, const lv_area_t *, uint8_t *) { lv_display_flush_ready(d); });
@@ -965,7 +967,7 @@ int main() {
     if (getenv("SIM_CONTROL")) return run_control();
 
     sim_heap_outside(true);   // the window's image is bigger than the board's heap
-    lv_display_t *d = x11_disp = lv_x11_window_create("RP2350 signer (sim)", 240, 320);
+    lv_display_t *d = x11_disp = lv_x11_window_create("RP2350 signer (sim)", th::W, th::H);
     lv_x11_inputs_create(d, nullptr);  // the X11 driver hides the system cursor
     sim_heap_outside(false);
     // A turned screen: the driver makes its image again, off the app's heap as the first was.

@@ -4,9 +4,9 @@ An experimental port to a 7" ESP32-P4 board: 1024x600 touch screen (JD9165,
 GT911), OV02C10 camera. The app is `../src/app`, the same code the RP2350 board
 and the simulator run; this folder is an ESP-IDF project with the hardware.
 
-First step: the 240x320 screen is shown enlarged in the middle of the panel
-(1.875 times; the typing screens, turned, 2.5 times). A layout for the wide
-screen comes later.
+The app has its own layout for the wide panel (`GOLDFISH_WIDE`): 512x300,
+doubled to fill all 1024x600 pixels. Content is on the left, buttons on the
+right. The simulator shows it when built with `-DGOLDFISH_WIDE`.
 
 **Test seeds only for now.** What differs from the RP2350 board:
 

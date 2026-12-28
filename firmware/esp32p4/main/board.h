@@ -25,7 +25,4 @@ i2c_master_bus_handle_t board_i2c(void);
 void display_init();
 void touch_init();
 void camera_init();
-// Where the app's screen sits on the panel, for the touches.
-struct Placement { int x, y, w, h, app_w, app_h; };
-Placement display_placement();
 #endif

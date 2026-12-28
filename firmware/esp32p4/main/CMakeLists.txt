@@ -19,7 +19,7 @@ if(NOT CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT OR CONFIG_ESP_COREDUMP_ENABLE)
         "Crash output is on. Set CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT=y and "
         "CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y, or delete the old sdkconfig.")
 endif()
-target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_ESP32P4)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_ESP32P4 GOLDFISH_WIDE)
 if(NOT CONFIG_GOLDFISH_USB_OFF)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_USB_SERIAL)
 endif()

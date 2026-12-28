@@ -5,6 +5,7 @@
 #include "esp_lcd_touch_gt911.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "theme.h"
 
 static const char *TAG = "touch";
 static esp_lcd_touch_handle_t tp;
@@ -15,30 +16,22 @@ static int res_x = PANEL_W, res_y = PANEL_H;   // what the GT911 counts in
 constexpr int64_t UP_US = 40 * 1000;
 
 static void read_cb(lv_indev_t *, lv_indev_data_t *data) {
-    static bool down, ignored;
+    static bool down;
     static int64_t seen;
     static lv_point_t last;
     esp_lcd_touch_point_data_t pt[1];
     uint8_t n = 0;
     const int64_t now = esp_timer_get_time();
     if (esp_lcd_touch_read_data(tp) == ESP_OK && esp_lcd_touch_get_data(tp, pt, &n, 1) == ESP_OK && n > 0) {
-        const Placement p = display_placement();
-        int x = int(pt[0].x) * PANEL_W / res_x - p.x;
-        int y = int(pt[0].y) * PANEL_H / res_y - p.y;
-        // A touch that starts beside the app's screen isn't for it; one that
-        // slides out of it stays at its edge.
-        if (!down) ignored = x < 0 || x >= p.w || y < 0 || y >= p.h;
-        if (!ignored) {
-            last.x = LV_CLAMP(0, x * p.app_w / p.w, p.app_w - 1);
-            last.y = LV_CLAMP(0, y * p.app_h / p.h, p.app_h - 1);
-        }
+        last.x = LV_CLAMP(0, int(pt[0].x) * th::W / res_x, th::W - 1);
+        last.y = LV_CLAMP(0, int(pt[0].y) * th::H / res_y, th::H - 1);
         down = true;
         seen = now;
     } else if (down && now - seen >= UP_US) {
         down = false;
     }
     data->point = last;
-    data->state = down && !ignored ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 void touch_init() {
