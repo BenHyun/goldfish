@@ -1,14 +1,15 @@
 set(fw "${CMAKE_CURRENT_LIST_DIR}/../..")
 file(GLOB app_srcs "${fw}/src/app/*.cpp" "${fw}/src/app/fonts/*.c" "${fw}/src/app/images/*.c")
+list(REMOVE_ITEM app_srcs "${fw}/src/app/qrscan.cpp")   # qrscan_k.cpp instead
 
 idf_component_register(
-    SRCS "main.cpp" "display.cpp" "panel.c" "touch.cpp" "camera.cpp" "video.c" ${app_srcs}
+    SRCS "main.cpp" "display.cpp" "panel.c" "touch.cpp" "camera.cpp" "video.c" "qrscan_k.cpp" ${app_srcs}
     INCLUDE_DIRS "."
-    PRIV_INCLUDE_DIRS "${fw}/src/app" "${fw}/include"
+    PRIV_INCLUDE_DIRS "${fw}/src/app" "${fw}/include" "../components/k_quirc/src"
     PRIV_REQUIRES lvgl esp_lcd esp_lcd_jd9165 esp_lcd_touch esp_lcd_touch_gt911
                   esp_cam_ov02c10 esp_cam_sensor esp_video
                   esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_driver_ppa
-                  esp_hal_usb esp_mm esp_timer esp_psram bus_timeout quirc wally
+                  esp_hal_usb esp_mm esp_timer esp_psram bus_timeout dot_qr k_quirc wally
 )
 
 # A crash must never print or store RAM: it can hold seed or signing buffers.

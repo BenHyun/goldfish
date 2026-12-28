@@ -44,5 +44,10 @@ takes a ZIP with a `flasher_args.json`.
 - Panel tables, camera streaming, `components/bus_timeout`, the camera's image
   tuning: [Kern](https://github.com/odudex/kern) and its Guition 7" port, MIT,
   see `LICENSE-kern`.
+- `components/k_quirc`: [Kern's QR decoder](https://github.com/odudex/k_quirc),
+  MIT, in place of `../lib/quirc`. It reads codes with a shadow over them; it
+  stops at version 27 (125x125 modules).
+- `components/dot_qr`: Kern's reader of SeedQRs marked or punched as one dot a
+  module, MIT, see `LICENSE-kern`.
 - `components/esp_lcd_jd9165`, `components/esp_cam_ov02c10`: Espressif's and
   Guition's drivers as adapted there, Apache-2.0 (in their headers).

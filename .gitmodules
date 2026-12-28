@@ -1,3 +1,6 @@
 [submodule "firmware/esp32p4/components/wally/libwally-core"]
 	path = firmware/esp32p4/components/wally/libwally-core
 	url = https://github.com/ElementsProject/libwally-core.git
+[submodule "firmware/esp32p4/components/k_quirc"]
+	path = firmware/esp32p4/components/k_quirc
+	url = https://github.com/odudex/k_quirc.git
