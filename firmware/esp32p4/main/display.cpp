@@ -26,8 +26,8 @@ static bool any_changed;
 static bool lit;            // the first picture is on the panel
 static int backlight = 100;
 
-alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf1[th::W * 40 * 2];
-alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf2[th::W * 40 * 2];
+alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf1[th::W * 20 * 2];
+alignas(LV_DRAW_BUF_ALIGN) static uint8_t buf2[th::W * 20 * 2];
 
 constexpr ledc_mode_t BL_MODE = LEDC_LOW_SPEED_MODE;
 constexpr ledc_channel_t BL_CH = LEDC_CHANNEL_1;

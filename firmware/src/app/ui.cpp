@@ -576,14 +576,20 @@ static void build_home() {
 // Also lent to the word reader while words are read (nothing shows it then;
 // preview_image() takes it back): the board's heap can't hold all of the
 // reader's buffers.
-alignas(4) static uint8_t preview_buf[PREV_W * PREV_H];
+#ifdef ESP_PLATFORM
+#include "esp_attr.h"
+#define CAMERA_MEM EXT_RAM_BSS_ATTR   // with the camera's frames: the internal RAM is for stacks and drivers
+#else
+#define CAMERA_MEM
+#endif
+CAMERA_MEM alignas(4) static uint8_t preview_buf[PREV_W * PREV_H];
 static_assert(sizeof(preview_buf) >= WR_LEND_BYTES, "the word reader's loan doesn't fit");
 #ifdef GOLDFISH_WIDE
 // The preview is larger than the page's photo here, so the photo the sharper
 // strips are matched against is kept at its own size (page_tick, page_band).
 #define PHOTO_W 240
 #define PHOTO_H 180
-static uint8_t page_photo[PHOTO_W * PHOTO_H];
+CAMERA_MEM static uint8_t page_photo[PHOTO_W * PHOTO_H];
 #else
 #define PHOTO_W PREV_W
 #define PHOTO_H PREV_H
