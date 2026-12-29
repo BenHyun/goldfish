@@ -265,6 +265,11 @@ void platform_camera_still_free() {
 void platform_camera_long_exposure(bool) {}
 void platform_camera_zoom(bool) {}
 void platform_camera_rotate() {}
+#ifdef GOLDFISH_COVER
+static uint32_t cover_saved = getenv("SIM_COVER") ? atoi(getenv("SIM_COVER")) : 0;
+uint32_t platform_cover_code() { return cover_saved; }
+bool platform_cover_save(uint32_t code) { cover_saved = code; return true; }
+#endif
 #ifdef GOLDFISH_PLATE
 // A dot plate's view: a square of the image, and the photo at the sensor's size.
 static bool cam_square;

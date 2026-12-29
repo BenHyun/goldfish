@@ -37,11 +37,28 @@ tapping them in would. 24 words take two photos. The code is
   loaded can restart it into the ROM's download mode with its BOOT and RESET
   buttons, and what was in the external RAM may still be readable then. Forget
   the seed or unplug the board (and its battery) before leaving it.
-- Part of the app's memory is in the external PSRAM chip. As on the other
-  board nothing is written to flash, and unplugging clears it.
+- Part of the app's memory is in the external PSRAM chip. Unplugging
+  clears it. No seed is ever written to flash. One thing can be: the code of
+  the calculator cover, below, and only while the cover is on.
 
 It needs chip revision v3.x. Guition fits two different panels: if the screen
 stays blank, try `CONFIG_GOLDFISH_OLD_PANEL`.
+
+## Calculator cover
+
+Home, Calculator cover: the board then starts as a working calculator, which
+also takes the screensaver's place. A code of 4 to 9 digits, typed on its own
+and followed by `=`, opens Goldfish. It is off until a code is chosen.
+
+It hides what the device is from someone who glances at it or tries it. It
+doesn't protect anything: the code is in flash, unencrypted, and a seed that is
+loaded stays loaded behind the calculator.
+
+The code has a sector of its own (`cover` in `partitions.csv`), which flashing
+doesn't touch. If it is forgotten, flash the bundle `./bundle.sh` makes with
+`reset-cover` (the workflow uploads it as `goldfish-guition-7-reset-cover`): the
+same firmware, and a blank for that sector. `esptool erase-region 0x610000
+0x1000` does it too.
 
 ## Build
 

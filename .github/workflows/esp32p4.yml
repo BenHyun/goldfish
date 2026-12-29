@@ -36,10 +36,18 @@ jobs:
           . "$IDF_PATH/export.sh"
           idf.py build
           ./bundle.sh build firmware-guition-7 | tee -a "$GITHUB_STEP_SUMMARY"
+          ./bundle.sh build firmware-guition-7-reset-cover reset-cover
         shell: bash
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: goldfish-guition-7
           path: firmware/esp32p4/firmware-guition-7/
+          if-no-files-found: error
+          retention-days: 30
+      # The same, and it blanks a forgotten code of the calculator cover.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: goldfish-guition-7-reset-cover
+          path: firmware/esp32p4/firmware-guition-7-reset-cover/
           if-no-files-found: error
           retention-days: 30

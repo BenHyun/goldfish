@@ -112,6 +112,8 @@ enum UiScreen {
     UI_DICE_SCAN,        // the camera, and a photo
     UI_DICE_PHOTO,       // the photo with the number read on every die
     UI_DICE_CHECK,       // one of them, large, to compare and correct
+    UI_COVER,            // the calculator cover (with GOLDFISH_COVER): on or off, from Home
+    UI_COVER_CODE,       // the code that opens it, typed twice
     UI_LOAD,             // the ways to load a seed one has, from Home (with GOLDFISH_PLATE)
     UI_UPDATE,           // restart into the USB bootloader, from the version on Home
 };

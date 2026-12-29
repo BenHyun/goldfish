@@ -578,6 +578,9 @@ static void build_home() {
     if (WIDE) lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 68);
     else lv_obj_align(create, LV_ALIGN_BOTTOM_MID, 0, -4);
 #endif
+#ifdef GOLDFISH_COVER
+    lv_obj_align(quiet_link(scr, "Calculator cover", go_cb, GO(UI_COVER)), LV_ALIGN_BOTTOM_MID, -W / 4, -4);
+#endif
 #ifndef GOLDFISH_USB_SERIAL   // else a flasher connects without it
     if (WIDE) lv_obj_align(quiet_link(scr, "Update firmware", go_cb, GO(UI_UPDATE)), LV_ALIGN_BOTTOM_MID, W / 4 - M / 2, -4);
 #endif
@@ -5378,10 +5381,11 @@ static void pull_tick(lv_timer_t *t) {
     ui_brightness_panel(true);
 }
 
+static bool covered();   // the calculator cover is up
 static void pull_cb(lv_event_t *e) {
     lv_indev_t *in = (lv_indev_t *)lv_event_get_target(e);
     lv_indev_get_point(in, &pull_from);
-    if (pull_from.y >= BRIGHT_EDGE || bright_scrim || saver || pull_timer) return;
+    if (pull_from.y >= BRIGHT_EDGE || bright_scrim || saver || covered() || pull_timer) return;
     pull_timer = lv_timer_create(pull_tick, 15, in);
 }
 
@@ -5572,9 +5576,20 @@ void ui_screensaver(bool open) {
     apply_backlight();
 }
 
+#ifdef GOLDFISH_COVER
+#include "ui_cover.inc"
+static bool covered() { return cover != nullptr; }
+#else
+static bool covered() { return false; }
+#endif
+
 static void idle_tick(lv_timer_t *) {
-    if (saver || bright_scrim || (current != UI_HOME && current != UI_WALLET)) return;
-    if (lv_display_get_inactive_time(nullptr) >= SAVER_IDLE_MS) ui_screensaver(true);
+    if (saver || covered() || bright_scrim || (current != UI_HOME && current != UI_WALLET)) return;
+    if (lv_display_get_inactive_time(nullptr) < SAVER_IDLE_MS) return;
+#ifdef GOLDFISH_COVER
+    if (cover_code) { cover_open(); return; }
+#endif
+    ui_screensaver(true);
 }
 
 void ui_goto(UiScreen s) {
@@ -5603,7 +5618,7 @@ void ui_goto(UiScreen s) {
     if (s != UI_VERIFY_RESULT && verify_timer) { lv_timer_delete(verify_timer); verify_timer = nullptr; }
     if (s != UI_PAGE_READING && page_timer) { lv_timer_delete(page_timer); page_timer = nullptr; }
     if (s != UI_PSBT_SIGNED && anim_timer) { lv_timer_delete(anim_timer); anim_timer = nullptr; }
-    bool no_seed_yet = s == UI_HOME || s == UI_LOAD || s == UI_UPDATE || s == UI_SCAN_SEED || seed_entry_screen(s);
+    bool no_seed_yet = s == UI_HOME || s == UI_LOAD || s == UI_UPDATE || s == UI_COVER || s == UI_COVER_CODE || s == UI_SCAN_SEED || seed_entry_screen(s);
     if (!no_seed_yet && !backup_screen(s) && !wallet_has_seed()) s = UI_HOME;
     if (no_seed_yet && wallet_has_seed()) { new_seed_wipe(); s = UI_WALLET; }
     current = s;
@@ -5652,6 +5667,12 @@ void ui_goto(UiScreen s) {
         case UI_PAGE_REVIEW: build_page_review(); break;
         case UI_PAGE_WORD: build_page_word(); break;
         case UI_UPDATE: build_update(); break;
+#ifdef GOLDFISH_COVER
+        case UI_COVER: build_cover_settings(); break;
+        case UI_COVER_CODE: build_cover_code(); break;
+#else
+        case UI_COVER: case UI_COVER_CODE: break;   // nothing leads there
+#endif
 #ifdef GOLDFISH_PLATE
         case UI_LOAD: build_load(); break;
         case UI_DICE_GUIDE: build_dice_guide(); break;
@@ -5682,4 +5703,8 @@ void ui_build() {
     }
     idle_timer = lv_timer_create(idle_tick, 500, nullptr);
     ui_goto(UI_HOME);
+#ifdef GOLDFISH_COVER
+    cover_code = platform_cover_code();
+    if (cover_code) cover_open();   // before anything was drawn
+#endif
 }

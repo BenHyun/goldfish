@@ -78,6 +78,12 @@ void platform_camera_rotate();
 // strips from the still instead. False in sim and web, unless SIM_DIM is set
 // (to test that path).
 bool platform_camera_still_average();
+#ifdef GOLDFISH_COVER
+// Platform hooks: the code of the calculator cover (ui_cover.inc), kept through
+// power-off; 0: none, the cover is off. Save: false if it did not work.
+uint32_t platform_cover_code();
+bool platform_cover_save(uint32_t code);
+#endif
 #ifdef GOLDFISH_PLATE
 // Platform hooks for the photo of a dot plate (ui_plate.inc). Square: while on,
 // platform_camera_frame gives the sensor's whole middle square, scaled down.
