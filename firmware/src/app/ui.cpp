@@ -110,7 +110,7 @@ static void show(lv_obj_t *scr) {
 // loading_hide, takes it away.
 static lv_obj_t *loading;
 static void loading_hide();
-static void loading_show() {
+static void loading_show(const char *s = "Loading" "\xE2\x80\xA6") {
     loading_hide();
     loading = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(loading);
@@ -118,7 +118,7 @@ static void loading_show() {
     lv_obj_set_size(loading, LV_PCT(100), LV_PCT(100));   // the display may be turned under it
     lv_obj_set_style_bg_opa(loading, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(loading, BG, 0);
-    lv_obj_center(text(loading, "Loading" "\xE2\x80\xA6", &rethink_24, TEXT));
+    lv_obj_center(text(loading, s, &rethink_24, TEXT));
     lv_refr_now(nullptr);
 }
 static void loading_hide() {
@@ -559,8 +559,18 @@ static void build_home() {
     }
     // Making a new seed is a different job, so it sits apart and quieter.
     lv_obj_t *create = quiet_link(scr, ICON_DICE "  Create new seed", new_seed_cb, nullptr);
+#ifdef GOLDFISH_PLATE
+    lv_obj_t *plate = btn_ghost(scr, ICON_CAMERA "   Scan dot plate", go_cb, GO(UI_PLATE_GUIDE), TEXT);
+    lv_obj_set_size(plate, HALF_W, 56);
+    lv_obj_set_style_bg_opa(plate, LV_OPA_COVER, 0);
+    lv_obj_align(scan, LV_ALIGN_CENTER, W / 4 - M / 2, -88);
+    lv_obj_align(plate, LV_ALIGN_CENTER, W / 4 - M / 2, -24);
+    lv_obj_align(words, LV_ALIGN_CENTER, W / 4 - M / 2, 40);
+    lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 88);
+#else
     if (WIDE) lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 68);
     else lv_obj_align(create, LV_ALIGN_BOTTOM_MID, 0, -4);
+#endif
 #ifndef GOLDFISH_USB_SERIAL   // else a flasher connects without it
     if (WIDE) lv_obj_align(quiet_link(scr, "Update firmware", go_cb, GO(UI_UPDATE)), LV_ALIGN_BOTTOM_MID, W / 4 - M / 2, -4);
 #endif
@@ -2054,7 +2064,7 @@ static uint8_t qr_buf[qrcodegen_BUFFER_LEN_FOR_VERSION(2)];   // the pending see
 static int qr_n;                         // modules per side, 0: none
 static int block_i;
 static bool backup_existing;             // backing up the loaded seed, not a new one
-static int backup_kind;                  // what the warning leads to: 0 the words, 1 the QR card, 2 word numbers, 3 hole punch
+static int backup_kind;                  // what the warning leads to: 0 the words, 1 the QR card, 2 word numbers, 3 hole punch, 4 dot plate
 static bool backup_menu;                 // started from the Back up menu: Cancel and the last step go back there
 static int punch_step, punch_i;          // hole punch: which page before the washers, which washer
 static bool punch_back;                  // its back, after its front
@@ -2138,7 +2148,17 @@ static const lv_image_dsc_t *page_strip_src() {
     return &page_strip_dsc;
 }
 
+static bool from_plate;      // the slots' words were read off a dot plate
+#ifdef GOLDFISH_PLATE
+static void plate_wipe();
+#else
+static void plate_wipe() {}
+#endif
+static bool slot_typed(const Slot &sl) { return sl.typed || (sl.piece < 0 && !from_plate); }
+
 static void page_flow_wipe() {
+    plate_wipe();
+    from_plate = false;
     if (page_timer) { lv_timer_delete(page_timer); page_timer = nullptr; }
     if (suggest_timer) { lv_timer_delete(suggest_timer); suggest_timer = nullptr; }
     page_suggest = page_suggest_slot = -1;
@@ -2250,6 +2270,9 @@ static void backup_words_cb(lv_event_t *) { backup_start(0); }
 static void backup_existing_cb(lv_event_t *) { backup_start(1); }
 static void backup_numbers_cb(lv_event_t *) { backup_start(2); }
 static void backup_punch_cb(lv_event_t *) { backup_start(3); }
+#ifdef GOLDFISH_PLATE
+static void backup_plate_cb(lv_event_t *) { backup_start(4); }
+#endif
 // Leaving the Back up menu: back to Wallet options, where it was opened.
 static void backup_exit_cb(lv_event_t *) { ui_goto(UI_WALLET_OPTIONS); }
 
@@ -3304,12 +3327,18 @@ static void page_pick_extra_cb(lv_event_t *) { page_picking_extra = true; ui_got
 static void page_cancel_pick_cb(lv_event_t *) { page_picking_extra = false; ui_goto(UI_PAGE_REVIEW); }
 static void page_add_cb(lv_event_t *) { ui_page_add(); }
 static void page_confirm_cb(lv_event_t *) { ui_page_confirm(); }
+#ifdef GOLDFISH_PLATE
+static void plate_from_review();
+#endif
 static void page_leave() {
     page_flow_wipe();
     ui_goto(UI_ENTER_WORDS);
 }
 static void page_back_cb(lv_event_t *) {
     if (page_picking_extra) { page_picking_extra = false; ui_goto(UI_PAGE_REVIEW); return; }   // cancel picking
+#ifdef GOLDFISH_PLATE
+    if (from_plate) { plate_from_review(); return; }
+#endif
     ask("Discard these words?", "The words read from the picture are forgotten.", "Discard", page_leave, true);
 }
 static void page_list_cb(lv_event_t *) { ui_goto(UI_PAGE_REVIEW); }
@@ -3343,8 +3372,8 @@ static void page_row_draw_cb(lv_event_t *e) {
     lv_draw_label(layer, &d, &na);
     const Slot &sl = slots[i];
     d.align = LV_TEXT_ALIGN_RIGHT;
-    d.text = sl.word < 0 ? ICON_WARNING : sl.typed || sl.piece < 0 ? ICON_KEYBOARD : ICON_CHECK;
-    d.color = sl.word < 0 ? AMBER : sl.typed || sl.piece < 0 ? TEXT_3 : GREEN;
+    d.text = sl.word < 0 ? ICON_WARNING : slot_typed(sl) ? ICON_KEYBOARD : ICON_CHECK;
+    d.color = sl.word < 0 ? AMBER : slot_typed(sl) ? TEXT_3 : GREEN;
     lv_area_t ia = {a.x2 - 40, a.y1 + 11, a.x2 - (WIDE ? 6 : CARD_PX), a.y2};
     lv_draw_label(layer, &d, &ia);
 }
@@ -3410,7 +3439,7 @@ static void build_page_review() {
     } else {
         // all in and the checksum fits: say so, and whether the photo read them all
         bool typed = false;
-        for (int i = 0; i < nslots; i++) typed |= slots[i].typed || slots[i].piece < 0;
+        for (int i = 0; i < nslots; i++) typed |= slot_typed(slots[i]);
         if (typed) snprintf(status, sizeof(status), ICON_CHECK "  %d words \xC2\xB7 valid seed", nslots);
         else snprintf(status, sizeof(status), ICON_CHECK "  All %d read \xC2\xB7 valid seed", nslots);
         snprintf(action, sizeof(action), "Matches my backup");
@@ -3540,7 +3569,7 @@ static void build_page_word() {
         lv_obj_center(img);
         y += WR_H + 28;
     } else {
-        lv_obj_align(text(body, "Typed", &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, y + 12);
+        lv_obj_align(text(body, slot_typed(sl) ? "Typed" : "From the plate", &inter_13, TEXT_3), LV_ALIGN_TOP_MID, 0, y + 12);
         y += 40;
     }
     if (sl.word >= 0) lv_obj_align(text(body, seed_word(sl.word), &mono_22, TEXT), LV_ALIGN_TOP_MID, 0, y + 8);
@@ -3604,7 +3633,7 @@ static void build_backup_warning() {
     lv_obj_align(icon_badge(scr, ICON_WARNING, AMBER, AMBER_DIM, 64), LV_ALIGN_TOP_MID, 0, 36);
     lv_obj_align(text(scr, child_out ? "Keep it private" : "Keep it offline", &rethink_24, TEXT), LV_ALIGN_TOP_MID, 0, 118);
     lv_obj_align(para(scr, child_out ? "Anyone with this QR can take the child's bitcoin.\nScan it only with the wallet you'll use."
-                           : backup_kind == 3 ? "Anyone with these dots can take your bitcoin.\nNever photograph them or draw them anywhere else."
+                           : backup_kind >= 3 ? "Anyone with these dots can take your bitcoin.\nNever photograph them or draw them anywhere else."
                            : backup_kind == 2 ? "Anyone with these numbers can take your bitcoin.\nNever photograph them or type them anywhere else."
                            : backup_kind == 1 ? "Anyone with this QR can take your bitcoin.\nNever photograph it or scan it anywhere else."
                                               : "Anyone with these words can take your bitcoin.\nNever photograph them or type them anywhere else."),
@@ -3616,7 +3645,7 @@ static void build_backup_warning() {
                 : backup_menu ? btn_ghost(scr, "Cancel", go_cb, GO(UI_BACKUP_OPTIONS), TEXT)
                               : btn_ghost(scr, "Discard", backup_cancel_cb, nullptr, TEXT),
                 btn_primary(scr, "I understand", go_cb,
-                            GO(child_out ? UI_CHILD_QR : backup_kind == 3 ? UI_BACKUP_PUNCH_INTRO : backup_kind == 2 ? UI_BACKUP_NUMBERS
+                            GO(child_out ? UI_CHILD_QR : backup_kind == 4 ? UI_BACKUP_PLATE : backup_kind == 3 ? UI_BACKUP_PUNCH_INTRO : backup_kind == 2 ? UI_BACKUP_NUMBERS
                                : backup_kind == 1 ? UI_BACKUP_QR : UI_BACKUP_WORDS)));
     show(scr);
 }
@@ -3909,15 +3938,22 @@ static void build_backup_options() {
     lv_obj_t *scr = screen();
     backup_kind = 0;
     topbar(scr, "Back up", backup_exit_cb);
+#ifdef GOLDFISH_PLATE
+    const int RH = 46;
+#else
     const int RH = 58;
+#endif
     struct Row { const char *icon, *title, *sub; lv_event_cb_t cb; };
     const Row rows[] = {
         {ICON_SIGN, "Words", "On paper or in metal", backup_words_cb},
         {ICON_QR, "SeedQR", "Copy it onto a card", backup_existing_cb},
         {ICON_HASH, "Word numbers", "For a metal backup", backup_numbers_cb},
         {ICON_WASHER, "Hole punch", "Dots in steel washers", backup_punch_cb},
+#ifdef GOLDFISH_PLATE
+        {ICON_HASH, "Dot plate", "Dots in a blank 50 mm plate", backup_plate_cb},
+#endif
     };
-    const int n = 4;
+    const int n = sizeof(rows) / sizeof(*rows);
     lv_obj_t *c = card(scr, LW, n * RH + n - 1);
     lv_obj_set_style_pad_all(c, 0, 0);
     lv_obj_set_style_clip_corner(c, true, 0);
@@ -3964,6 +4000,10 @@ static void build_backup_numbers() {
     place_bottom(btn_primary(scr, "Done", backup_exit_cb));
     show(scr);
 }
+
+#ifdef GOLDFISH_PLATE
+#include "ui_plate.inc"
+#endif
 
 // ---------------------------------------------------------------- hole punch
 // Back up -> Hole punch: the seed as center punch dots in steel washers, one
@@ -5110,12 +5150,13 @@ static void build_multisig() {
 static bool seed_entry_screen(UiScreen s) {
     return s == UI_NEW_SEED || s == UI_ENTROPY_DICE || s == UI_ENTROPY_COINS || s == UI_ENTROPY_SUSPECT ||
            s == UI_ENTER_WORDS ||
-           s == UI_PAGE_FOUND || s == UI_PAGE_READING || s == UI_PAGE_REVIEW || s == UI_PAGE_WORD;
+           s == UI_PAGE_FOUND || s == UI_PAGE_READING || s == UI_PAGE_REVIEW || s == UI_PAGE_WORD ||
+           s == UI_PLATE_GUIDE || s == UI_PLATE_SCAN || s == UI_PLATE_PHOTO || s == UI_PLATE_NEXT;
 }
 // New seed's warning, words and Seed ready, and the QR card for the loaded seed.
 static bool backup_screen(UiScreen s) {
     return s == UI_BACKUP_WARNING || s == UI_BACKUP_WORDS || s == UI_BACKUP_QR || s == UI_BACKUP_NUMBERS ||
-           s == UI_BACKUP_PUNCH_INTRO || s == UI_BACKUP_PUNCH ||
+           s == UI_BACKUP_PUNCH_INTRO || s == UI_BACKUP_PUNCH || s == UI_BACKUP_PLATE ||
            s == UI_BACKUP_OPTIONS ||
            s == UI_BACKUP_BLOCK || s == UI_BACKUP_SCAN || s == UI_SEED_READY || s == UI_CHILD_READY ||
            s == UI_CHILD_EXPORT || s == UI_CHILD_QR;
@@ -5485,7 +5526,7 @@ void ui_goto(UiScreen s) {
     // (Words found shows preview_buf: the photo, kept there; scanning stopped before it)
     // Reading words keeps the camera on: a camera just woken gave blank frames, and the
     // sharp picture comes right after the still (the reading step stops it).
-    if (s != UI_SCAN_SEED && s != UI_SCAN && s != UI_BACKUP_SCAN && s != UI_PAGE_FOUND) scan_stop(s != UI_PAGE_READING);
+    if (s != UI_SCAN_SEED && s != UI_SCAN && s != UI_BACKUP_SCAN && s != UI_PAGE_FOUND && s != UI_PLATE_SCAN) scan_stop(s != UI_PAGE_READING);
     if (s != UI_PASSPHRASE) pass_wipe();
     if (s != UI_EXPORT_XPUB && s != UI_MULTISIG_KEY) key_details = false;
     if (s != UI_PASSPHRASE && s != UI_SCAN) pass_from_scan = false;
@@ -5551,6 +5592,16 @@ void ui_goto(UiScreen s) {
         case UI_PAGE_REVIEW: build_page_review(); break;
         case UI_PAGE_WORD: build_page_word(); break;
         case UI_UPDATE: build_update(); break;
+#ifdef GOLDFISH_PLATE
+        case UI_BACKUP_PLATE: build_backup_plate(); break;
+        case UI_PLATE_GUIDE: build_plate_guide(); break;
+        case UI_PLATE_SCAN: build_plate_scan(); break;
+        case UI_PLATE_PHOTO: build_plate_photo(); break;
+        case UI_PLATE_NEXT: build_plate_next(); break;
+#else
+        case UI_BACKUP_PLATE: case UI_PLATE_GUIDE: case UI_PLATE_SCAN: case UI_PLATE_PHOTO: case UI_PLATE_NEXT:
+            break;   // nothing leads there
+#endif
     }
     apply_backlight();
     loading_hide();   // after the build: Seed ready's PBKDF2 would otherwise count as the cover's fade time

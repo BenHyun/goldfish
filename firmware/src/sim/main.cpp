@@ -265,6 +265,23 @@ void platform_camera_still_free() {
 void platform_camera_long_exposure(bool) {}
 void platform_camera_zoom(bool) {}
 void platform_camera_rotate() {}
+#ifdef GOLDFISH_PLATE
+// A dot plate's view: a square of the image, and the photo at the sensor's size.
+static bool cam_square;
+void platform_camera_square(bool on) { cam_square = on; }
+uint8_t *platform_camera_photo(int *side) {
+    int w, h, n;
+    uint8_t *img = stbi_load(cam_path(), &w, &h, &n, 1);
+    uint8_t *out = img ? (uint8_t *)malloc(800 * 800) : nullptr;
+    if (out) fit(img, w, h, out, 800, 800);
+    if (img) stbi_image_free(img);
+    *side = 800;
+    return out;
+}
+bool platform_aside_start(void (*job)()) { job(); return true; }
+bool platform_aside_done() { return true; }
+void platform_aside_wait() {}
+#endif
 // SIM_DIM: act as the board does in dim light, to test the app's path for it
 bool platform_camera_still_average() { return still && getenv("SIM_DIM"); }
 

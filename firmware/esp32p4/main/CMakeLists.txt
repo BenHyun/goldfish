@@ -3,13 +3,13 @@ file(GLOB app_srcs "${fw}/src/app/*.cpp" "${fw}/src/app/fonts/*.c" "${fw}/src/ap
 list(REMOVE_ITEM app_srcs "${fw}/src/app/qrscan.cpp")   # qrscan_k.cpp instead
 
 idf_component_register(
-    SRCS "main.cpp" "display.cpp" "panel.c" "touch.cpp" "camera.cpp" "video.c" "qrscan_k.cpp" ${app_srcs}
+    SRCS "main.cpp" "aside.cpp" "display.cpp" "panel.c" "touch.cpp" "camera.cpp" "video.c" "qrscan_k.cpp" ${app_srcs}
     INCLUDE_DIRS "."
     PRIV_INCLUDE_DIRS "${fw}/src/app" "${fw}/include" "../components/k_quirc/src"
     PRIV_REQUIRES lvgl esp_lcd esp_lcd_jd9165 esp_lcd_touch esp_lcd_touch_gt911
                   esp_cam_ov02c10 esp_cam_sensor esp_video
                   esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_driver_ppa
-                  esp_hal_usb esp_hal_wdt esp_mm esp_timer esp_psram bus_timeout dot_qr k_quirc wally
+                  esp_hal_usb esp_hal_wdt esp_mm esp_timer esp_psram bus_timeout dot_qr k_quirc seed_plate wally
 )
 
 # A crash must never print or store RAM: it can hold seed or signing buffers.
@@ -24,7 +24,7 @@ if(NOT CONFIG_ESP_CONSOLE_NONE OR NOT CONFIG_ESP_CONSOLE_SECONDARY_NONE)
         "Log output is on. Set CONFIG_ESP_CONSOLE_NONE=y and "
         "CONFIG_ESP_CONSOLE_SECONDARY_NONE=y, or delete the old sdkconfig.")
 endif()
-target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_ESP32P4 GOLDFISH_WIDE)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_ESP32P4 GOLDFISH_WIDE GOLDFISH_PLATE)
 target_linker_script(${COMPONENT_LIB} INTERFACE "internal_ram.ld")
 if(NOT CONFIG_GOLDFISH_USB_OFF)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_USB_SERIAL)

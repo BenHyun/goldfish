@@ -20,7 +20,9 @@ constexpr int OUT_W = 480, OUT_H = 360;              // the frames
 constexpr int STILL_W = OUT_W / CAM_ZOOM, STILL_H = OUT_H / CAM_ZOOM;
 constexpr int VIEW_W = 768, VIEW_H = 576;            // of the sensor's: scaled by 10/16
 constexpr int ZOOM_W = VIEW_W / 2, ZOOM_H = VIEW_H / 2;   // Scan QR's 2x: by 20/16
+constexpr int SQUARE = 800, SQUARE_OUT = 350;         // a dot plate's view: all of the sensor's, scaled by 7/16
 constexpr size_t SLOT = OUT_W * OUT_H;
+static_assert(SQUARE_OUT * SQUARE_OUT <= SLOT, "a slot holds the square view");
 constexpr size_t RGB_BYTES = SLOT * 2;
 constexpr size_t ROOM = 4 * STILL_W * STILL_H;       // the still, and the words' strips after it
 constexpr size_t ALIGN = 128;
@@ -36,9 +38,12 @@ static int ready = -1;           // a picture the app hasn't had yet
 static int shown = -1;           // the one last given to the app
 static uint32_t count;           // pictures since the start
 static bool ready_zoomed;
+static bool slot_square[3];
+static uint8_t *photo;           // where the next whole square goes, while one is wanted
+static bool photo_done;
 
 static bool works, running, still_held;
-static volatile bool qr_zoom, turned;
+static volatile bool qr_zoom, turned, square;
 static int64_t last_us;          // when the app last got a picture, or the camera started
 static char cam_err[40];
 
@@ -48,20 +53,40 @@ static void wipe(void *p, size_t n) {
     __asm__ volatile("" : : "r"(p) : "memory");
 }
 
-static void to_gray(uint8_t *out) {
+static void to_gray(const uint16_t *in, uint8_t *out, size_t n) {
     // 0.299 R + 0.587 G + 0.114 B, from 5, 6 and 5 bits to 8
-    const uint16_t *in = (const uint16_t *)rgb;
-    for (size_t i = 0; i < SLOT; i++) {
+    for (size_t i = 0; i < n; i++) {
         const uint32_t p = in[i];
         out[i] = uint8_t(((p >> 11) * 629 + (p >> 5 & 63) * 608 + (p & 31) * 240) >> 8);
     }
 }
 
+// The middle square at the sensor's size, the same way up as the view.
+static void take_photo(const uint8_t *frame, int w, int h) {
+    const uint16_t *in = (const uint16_t *)frame + (h - SQUARE) / 2 * w + (w - SQUARE) / 2;
+    for (int y = 0; y < SQUARE; y++) to_gray(in + y * w, photo + y * SQUARE, SQUARE);
+    if (turned)
+        for (int i = 0, j = SQUARE * SQUARE - 1; i < j; i++, j--) {
+            const uint8_t p = photo[i];
+            photo[i] = photo[j];
+            photo[j] = p;
+        }
+}
+
 // On the video task (core 1).
 static void on_frame(const uint8_t *frame, int w, int h) {
-    const bool z = qr_zoom;
-    const int cw = z ? ZOOM_W : VIEW_W, ch = z ? ZOOM_H : VIEW_H;
+    const bool sq = square, z = qr_zoom && !sq;
+    const int cw = sq ? SQUARE : z ? ZOOM_W : VIEW_W, ch = sq ? SQUARE : z ? ZOOM_H : VIEW_H;
+    const int ow = sq ? SQUARE_OUT : OUT_W, oh = sq ? SQUARE_OUT : OUT_H;
     if (w < cw || h < ch) return;
+    if (sq) {   // the lock is held meanwhile: the app may not take the buffer back half written
+        xSemaphoreTake(lock, portMAX_DELAY);
+        if (photo && !photo_done) {
+            take_photo(frame, w, h);
+            photo_done = true;
+        }
+        xSemaphoreGive(lock);
+    }
     ppa_srm_oper_config_t op = {};
     op.in.buffer = frame;
     op.in.pic_w = w;
@@ -73,12 +98,12 @@ static void on_frame(const uint8_t *frame, int w, int h) {
     op.in.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
     op.out.buffer = rgb;
     op.out.buffer_size = RGB_BYTES;
-    op.out.pic_w = OUT_W;
-    op.out.pic_h = OUT_H;
+    op.out.pic_w = ow;
+    op.out.pic_h = oh;
     op.out.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
     op.rotation_angle = turned ? PPA_SRM_ROTATION_ANGLE_180 : PPA_SRM_ROTATION_ANGLE_0;
-    op.scale_x = float(OUT_W) / cw;
-    op.scale_y = float(OUT_H) / ch;
+    op.scale_x = float(ow) / cw;
+    op.scale_y = float(oh) / ch;
     op.mode = PPA_TRANS_MODE_BLOCKING;
     if (ppa_do_scale_rotate_mirror(ppa, &op) != ESP_OK) return;
 
@@ -87,10 +112,11 @@ static void on_frame(const uint8_t *frame, int w, int h) {
     int s = 0;
     while (s == ready || s == shown) s++;
     xSemaphoreGive(lock);
-    to_gray(slot[s]);
+    to_gray((const uint16_t *)rgb, slot[s], size_t(ow) * oh);
     xSemaphoreTake(lock, portMAX_DELAY);
     ready = s;
     ready_zoomed = z;
+    slot_square[s] = sq;
     count++;
     xSemaphoreGive(lock);
 }
@@ -141,8 +167,8 @@ const uint8_t *platform_camera_frame(int *width, int *height) {
     }
     last_us = esp_timer_get_time();
     cam_err[0] = 0;
-    *width = OUT_W;
-    *height = OUT_H;
+    *width = slot_square[s] ? SQUARE_OUT : OUT_W;
+    *height = slot_square[s] ? SQUARE_OUT : OUT_H;
     return slot[s];
 }
 
@@ -204,6 +230,36 @@ void platform_camera_stop() {
     ready = shown = -1;
     for (uint8_t *s : slot) wipe(s, SLOT);
     wipe(rgb, RGB_BYTES);
+}
+
+void platform_camera_square(bool on) { square = on; }
+
+uint8_t *platform_camera_photo(int *side) {
+    if (!running || !square) return nullptr;
+    uint8_t *to = (uint8_t *)heap_caps_malloc(SQUARE * SQUARE, MALLOC_CAP_SPIRAM);
+    if (!to) return nullptr;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    photo = to;
+    photo_done = false;
+    xSemaphoreGive(lock);
+    bool done = false;
+    for (const int64_t t0 = esp_timer_get_time(); !done && esp_timer_get_time() - t0 < 1500000;) {
+        vTaskDelay(pdMS_TO_TICKS(5));
+        xSemaphoreTake(lock, portMAX_DELAY);
+        done = photo_done;
+        xSemaphoreGive(lock);
+    }
+    xSemaphoreTake(lock, portMAX_DELAY);
+    done = photo_done;
+    photo = nullptr;
+    xSemaphoreGive(lock);
+    if (!done) {
+        wipe(to, SQUARE * SQUARE);
+        free(to);
+        return nullptr;
+    }
+    *side = SQUARE;
+    return to;
 }
 
 void platform_camera_zoom(bool on) { qr_zoom = on; }

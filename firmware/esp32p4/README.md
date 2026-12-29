@@ -8,6 +8,14 @@ The app has its own layout for the wide panel (`GOLDFISH_WIDE`): 512x300,
 doubled to fill all 1024x600 pixels. Content is on the left, buttons on the
 right. The simulator shows it when built with `-DGOLDFISH_WIDE`.
 
+It also reads and shows seeds as **dot plates**: a blank 50 mm metal plate with
+one punched dot for each bit of a word's number, twelve words to a plate. Back
+up, Dot plate shows where to punch; Scan dot plate on Home takes a photo, reads
+it and lets you correct single dots on the photo. The layout is Kern's "blank
+plate", so either device reads the other's. The code is `../src/app/ui_plate.inc`
+(`GOLDFISH_PLATE`; the simulator needs `components/seed_plate` and
+`components/dot_qr/blob_grid.c` with it).
+
 **Test seeds only for now.** What differs from the RP2350 board:
 
 - The board has a Wi-Fi and Bluetooth chip, an ESP32-C6. The firmware holds it
@@ -59,5 +67,7 @@ Restart, every time; unplug the board once after flashing.
 - `components/dot_qr`: Kern's reader of SeedQRs marked as one dot a module or
   punched as dents in metal, MIT, see `LICENSE-kern`. It runs on the second
   core, as one look can take longer than several frames.
+- `components/seed_plate`: Kern's reader of metal plates, MIT, see
+  `LICENSE-kern`.
 - `components/esp_lcd_jd9165`, `components/esp_cam_ov02c10`: Espressif's and
   Guition's drivers as adapted there, Apache-2.0 (in their headers).

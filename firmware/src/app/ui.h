@@ -37,6 +37,9 @@
 //        words in order, "?" where unread; tap one -> its picture -> Change /
 //        Remove / Add a word before (keyboard, then back to the list) -> "Matches
 //        my backup" once there are 12/24 words with a valid checksum -> Wallet
+//   Home -> Scan dot plate (wide screens only) -> what to show -> the camera, a tap takes the photo
+//        -> the photo, a ring on every dot read (tap to add or remove one; Move grid) with the words beside it
+//        -> a second plate for 24 words, or -> Check words, as above
 //   Home -> New seed (12 words; Seed words 12 | 24 in the three dots' menu) -> dice rolls | coin flips | draw words + coins for the last
 //        -> (rolls or flips look made up? start over, or "I really rolled these")
 //        -> offline warning -> write down the words -> Seed ready: Test backup (asks: all written down?
@@ -45,6 +48,7 @@
 //        -> SeedQR -> a QR card: whole SeedQR, each block,
 //        optional card check
 //        -> Word numbers -> each word's place in the BIP-39 word list (1 to 2048), for metal
+//        -> Dot plate (wide screens only) -> 12 words as dots on a grid, with guide dots along two edges
 //        -> Hole punch -> You need | Word numbers | How it works | Start at the top | The back
 //           -> each washer's front (the word's number as dots), then its back (the word's place)
 //   Home -> tap the version -> Update firmware? -> Restart: the board's ROM
@@ -98,6 +102,11 @@ enum UiScreen {
     UI_PAGE_READING,     // progress while the page's words are read
     UI_PAGE_REVIEW,      // the words found, as one list to check against the backup
     UI_PAGE_WORD,        // one of them: its picture; change, remove, or add one before it
+    UI_BACKUP_PLATE,     // dot plate: which dots to punch in a blank 50 mm plate, 12 words each
+    UI_PLATE_GUIDE,      // reading one back: what the camera needs to see
+    UI_PLATE_SCAN,       // the camera, and a photo
+    UI_PLATE_PHOTO,      // the photo with the dots that were read, to correct
+    UI_PLATE_NEXT,       // a second plate, check the dots, or on to the words
     UI_UPDATE,           // restart into the USB bootloader, from the version on Home
 };
 

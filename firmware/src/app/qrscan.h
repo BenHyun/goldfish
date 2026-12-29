@@ -78,3 +78,16 @@ void platform_camera_rotate();
 // strips from the still instead. False in sim and web, unless SIM_DIM is set
 // (to test that path).
 bool platform_camera_still_average();
+#ifdef GOLDFISH_PLATE
+// Platform hooks for the photo of a dot plate (ui_plate.inc). Square: while on,
+// platform_camera_frame gives the sensor's whole middle square, scaled down.
+// Photo: the next picture of that view at full size, *side pixels a side, from
+// malloc: the caller wipes and frees it. nullptr if none came.
+void platform_camera_square(bool on);
+uint8_t *platform_camera_photo(int *side);
+// Platform hooks: run one slow job beside the screen's task, on a stack that is
+// wiped after. Done: it has finished, or none was started. Wait: until then.
+bool platform_aside_start(void (*job)());
+bool platform_aside_done();
+void platform_aside_wait();
+#endif
