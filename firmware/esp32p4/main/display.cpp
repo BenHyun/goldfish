@@ -106,12 +106,16 @@ static void backlight_init() {
     ESP_ERROR_CHECK(ledc_channel_config(&c));   // duty 0: dark until there is a picture
 }
 
+void display_off() {
+    backlight_set(0);
+    panel_sleep();
+}
+
 void display_init() {
     backlight_init();
     esp_lcd_panel_handle_t panel;
     ESP_ERROR_CHECK(panel_new(&panel));
-    // Before every esp_restart(), the one for Update firmware too.
-    ESP_ERROR_CHECK(esp_register_shutdown_handler([] { backlight_set(0); panel_sleep(); }));
+    ESP_ERROR_CHECK(esp_register_shutdown_handler(display_off));   // before every esp_restart()
     void *p;
     ESP_ERROR_CHECK(esp_lcd_dpi_panel_get_frame_buffer(panel, 1, &p));
     fb = (uint16_t *)p;

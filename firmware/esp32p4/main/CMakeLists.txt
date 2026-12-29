@@ -9,7 +9,7 @@ idf_component_register(
     PRIV_REQUIRES lvgl esp_lcd esp_lcd_jd9165 esp_lcd_touch esp_lcd_touch_gt911
                   esp_cam_ov02c10 esp_cam_sensor esp_video
                   esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_driver_ppa
-                  esp_hal_usb esp_mm esp_timer esp_psram bus_timeout dot_qr k_quirc wally
+                  esp_hal_usb esp_hal_wdt esp_mm esp_timer esp_psram bus_timeout dot_qr k_quirc wally
 )
 
 # A crash must never print or store RAM: it can hold seed or signing buffers.

@@ -24,6 +24,7 @@ i2c_master_bus_handle_t board_i2c(void);
 
 #include <lvgl.h>
 void display_init();
+void display_off();
 void touch_init();
 void camera_init();
 #endif

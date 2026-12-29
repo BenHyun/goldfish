@@ -6,13 +6,16 @@ extern "C" {
 }
 #include "driver/gpio.h"
 #include "esp_check.h"
+#include "esp_rom_sys.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "hal/usb_serial_jtag_ll.h"
+#include "hal/wdt_hal.h"
 #include "soc/lp_system_reg.h"
+#include "soc/rtc.h"
 #include "ui.h"
 #include "word_reader.h"
 
@@ -32,12 +35,26 @@ static void radio_off() {
 }
 
 // The ROM's download mode, as if BOOT had been held: the USB port is a serial
-// port for a flasher again. A restart may leave the USB block as it is, so its pads
-// are connected again here. Reached from Home only: no seed is loaded.
+// port for a flasher again. esp_restart() is not enough: it resets the CPUs only,
+// and the ROM then finds the USB block as this firmware left it. The whole chip is
+// reset instead. FORCE_DOWNLOAD_BOOT outlives that, until a flasher clears it or
+// the power goes. Reached from Home only: no seed is loaded.
 void platform_reboot_to_bootloader() {
-    usb_serial_jtag_ll_phy_enable_pad(true);
     REG_SET_BIT(LP_SYSTEM_REG_SYS_CTRL_REG, LP_SYSTEM_REG_FORCE_DOWNLOAD_BOOT);
-    esp_restart();
+    // Should turning the panel off ever hang, the watchdog does the same reset.
+    wdt_hal_context_t wdt;
+    wdt_hal_init(&wdt, WDT_RWDT, 0, false);
+    wdt_hal_write_protect_disable(&wdt);
+    wdt_hal_config_stage(&wdt, WDT_STAGE0, 3 * rtc_clk_slow_freq_get_hz(), WDT_STAGE_ACTION_RESET_SYSTEM);
+    wdt_hal_enable(&wdt);
+    wdt_hal_write_protect_enable(&wdt);
+    display_off();
+    wdt_hal_write_protect_disable(&wdt);
+    wdt_hal_disable(&wdt);
+    wdt_hal_write_protect_enable(&wdt);
+    usb_serial_jtag_ll_phy_enable_pad(true);   // in case the reset spares the USB block
+    esp_rom_software_reset_system();
+    for (;;) {}
 }
 
 // Half of reading a word runs on the other core (word_reader.h).
