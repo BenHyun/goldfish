@@ -267,6 +267,9 @@ void platform_camera_zoom(bool) {}
 void platform_camera_rotate() {}
 #ifdef GOLDFISH_COVER
 static uint32_t cover_saved = getenv("SIM_COVER") ? atoi(getenv("SIM_COVER")) : 0;
+#ifdef GOLDFISH_DUAL
+void platform_reboot_to_kern() { fprintf(stderr, "[sim] reboot to Kern\n"); exit(0); }
+#endif
 uint32_t platform_cover_code() { return cover_saved; }
 bool platform_cover_save(uint32_t code) { cover_saved = code; return true; }
 #endif

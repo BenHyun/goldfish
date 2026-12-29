@@ -18,4 +18,13 @@ menu "Goldfish"
             flashed after Update firmware, or with BOOT held while plugging in.
             Off by default, so that a flasher can connect at any time.
 
+    config GOLDFISH_DUAL_BOOT
+        bool "Share the board with Kern"
+        default n
+        help
+            For the bundle that has Kern in the same flash, set through
+            sdkconfig.dual. Kern starts first, with its calculator and PIN, and
+            hands over. This build has "Switch to Kern" on Home in place of the
+            calculator cover's settings, and saves nothing at all.
+
 endmenu

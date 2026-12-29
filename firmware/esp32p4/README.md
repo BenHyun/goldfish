@@ -65,6 +65,18 @@ doesn't touch. If it is forgotten, flash the bundle `./bundle.sh` makes with
 same firmware, and a blank for that sector. `esptool erase-region 0x610000
 0x1000` does it too.
 
+## Together with Kern
+
+`sdkconfig.dual` makes the build that shares the board with the 7" port of
+[Kern](https://github.com/BenHyun/Kern): Kern starts first and offers the choice,
+and any restart leads back to it. Only the app is used, signed and put in the
+third app slot by Kern's `scripts/bundle_dual.sh`:
+
+```bash
+idf.py -B build-dual -D SDKCONFIG=build-dual/sdkconfig \
+    -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.dual" build
+```
+
 ## Build
 
 ESP-IDF v6.1.1:

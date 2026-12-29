@@ -125,6 +125,7 @@ enum UiScreen {
 void ui_build();               // shows the home screen
 // Restarts into the RP2350's USB bootloader; never returns. One per target.
 void platform_reboot_to_bootloader();
+void platform_reboot_to_kern();   // with GOLDFISH_DUAL, from Home: no seed is loaded
 // Backlight in percent (100 = full). One per target.
 void platform_backlight(int percent);
 // The display was set to 320x240 (on) or back to 240x320: turn the panel and

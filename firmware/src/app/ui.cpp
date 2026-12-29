@@ -578,7 +578,11 @@ static void build_home() {
     if (WIDE) lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 68);
     else lv_obj_align(create, LV_ALIGN_BOTTOM_MID, 0, -4);
 #endif
-#ifdef GOLDFISH_COVER
+#ifdef GOLDFISH_DUAL   // Kern has the calculator's settings
+    lv_obj_align(quiet_link(scr, "Switch to Kern", [](lv_event_t *) {
+        ask("Switch to Kern?", "The device restarts, and Kern starts as it does after power-on.", "Restart", platform_reboot_to_kern);
+    }, nullptr), LV_ALIGN_BOTTOM_MID, -W / 4, -4);
+#elif defined GOLDFISH_COVER
     lv_obj_align(quiet_link(scr, "Calculator cover", go_cb, GO(UI_COVER)), LV_ALIGN_BOTTOM_MID, -W / 4, -4);
 #endif
 #ifndef GOLDFISH_USB_SERIAL   // else a flasher connects without it
@@ -5718,6 +5722,8 @@ void ui_build() {
     ui_goto(UI_HOME);
 #ifdef GOLDFISH_COVER
     cover_code = platform_cover_code();
+#ifndef GOLDFISH_DUAL   // Kern's calculator was just opened
     if (cover_code) cover_open();   // before anything was drawn
+#endif
 #endif
 }
