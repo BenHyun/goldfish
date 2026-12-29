@@ -3,7 +3,16 @@
 // Minimal LVGL 9.2 config for a 240x320 RGB565 panel on RP2350 (520KB SRAM).
 #define LV_COLOR_DEPTH 16
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_BUILTIN
+#if defined(ESP_PLATFORM) || defined(GOLDFISH_WIDE)
+#define LV_MEM_SIZE (512U * 1024U)  // the wide screen: rounded cards and fades go through larger layers
+#else
 #define LV_MEM_SIZE (96U * 1024U)   // two screens coexist during transitions
+#endif
+#ifdef ESP_PLATFORM
+// The ESP32-P4 (esp32p4/): its internal RAM is for the camera and the display.
+#define LV_MEM_POOL_INCLUDE "esp_heap_caps.h"
+#define LV_MEM_POOL_ALLOC(size) heap_caps_malloc(size, MALLOC_CAP_SPIRAM)
+#endif
 #define LV_DEF_REFR_PERIOD 20
 #define LV_USE_OS LV_OS_NONE
 #ifdef SIM_X11

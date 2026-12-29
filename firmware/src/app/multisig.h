@@ -48,6 +48,8 @@ const MsInfo *multisig_info();        // nullptr unless multisig_loaded()
 // A descriptor is held for another root key (the passphrase changed): not used until it's back.
 bool multisig_other_key();
 void multisig_clear();
+// Zero the working copies of the last text multisig_load() was given: it may not have been a descriptor.
+void multisig_text_wipe();
 // The loaded seed's key in this wallet, at the path the descriptor gives for
 // it, as "[fingerprint/path]xpub..." (tpub on testnet). Returns its length, 0 if none.
 size_t multisig_export_key(char *out, size_t cap);

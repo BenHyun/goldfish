@@ -56,7 +56,7 @@ lv_obj_t *caption(lv_obj_t *parent, const char *s) {
 
 lv_obj_t *para(lv_obj_t *parent, const char *s, const lv_font_t *f, lv_color_t c) {
     lv_obj_t *l = text(parent, s, f, c);
-    lv_obj_set_width(l, CW);
+    lv_obj_set_width(l, lv_obj_get_parent(parent) ? CW : MSG_W);   // on the screen itself, or in a pane
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_line_space(l, 2, 0);
     return l;
@@ -68,7 +68,8 @@ lv_obj_t *topbar(lv_obj_t *scr, const char *title, lv_event_cb_t back_cb, const 
     plain(bar);
     lv_obj_set_size(bar, W, BAR);
     lv_obj_t *t = text(bar, title, &inter_17_semi, TEXT);
-    lv_obj_align(t, LV_ALIGN_CENTER, 0, 2);
+    if (WIDE) lv_obj_align(t, LV_ALIGN_LEFT_MID, back_cb ? 50 : M, 2);
+    else lv_obj_align(t, LV_ALIGN_CENTER, 0, 2);
     if (back_cb) {
         lv_obj_t *b = lv_button_create(bar);
         plain(b);

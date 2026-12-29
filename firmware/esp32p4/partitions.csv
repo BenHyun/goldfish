@@ -1,0 +1,8 @@
+# One app, and one sector for the calculator cover's code (main/cover.cpp), blank
+# unless the cover is on. No NVS, no filesystem, no OTA slot: nothing else is saved.
+# The app is at 0x20000, where Kern has its own too, and all of this stays within
+# Kern's first app slot: flashing it over Kern leaves what Kern saved (at 0x11000
+# and 0xC20000) alone, for when Kern is flashed back.
+# Name,    Type, SubType, Offset,   Size
+factory,   app,  factory, 0x20000,  0x5F0000
+cover,     data, 0x40,    0x610000, 0x1000

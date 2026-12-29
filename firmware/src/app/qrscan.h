@@ -23,6 +23,10 @@ bool qrscan_init(int width, int height);
 bool qrscan_frame(const uint8_t *gray, QrPayload *out);
 // QR finder patterns (the three corner squares) seen in the last frame, decoded or not.
 int qrscan_finders();
+// Codes made of separate dots, for decoders that look for them: 1 if the last
+// look found one's corner patterns (read or not), 0 if none, -1 if they can't
+// be looked for, out of memory.
+int qrscan_dots();
 // The last frame's QR code, read or not, as its four corners in the frame
 // (x, y each, around the code): the scan screens draw its outline. The code
 // that was read, else the first one seen. False if the frame held none.
@@ -74,3 +78,22 @@ void platform_camera_rotate();
 // strips from the still instead. False in sim and web, unless SIM_DIM is set
 // (to test that path).
 bool platform_camera_still_average();
+#ifdef GOLDFISH_COVER
+// Platform hooks: the code of the calculator cover (ui_cover.inc), kept through
+// power-off; 0: none, the cover is off. Save: false if it did not work.
+uint32_t platform_cover_code();
+bool platform_cover_save(uint32_t code);
+#endif
+#ifdef GOLDFISH_PLATE
+// Platform hooks for the photo of a dot plate (ui_plate.inc). Square: while on,
+// platform_camera_frame gives the sensor's whole middle square, scaled down.
+// Photo: the next picture of that view at full size, *side pixels a side, from
+// malloc: the caller wipes and frees it. nullptr if none came.
+void platform_camera_square(bool on);
+uint8_t *platform_camera_photo(int *side);
+// Platform hooks: run one slow job beside the screen's task, on a stack that is
+// wiped after. Done: it has finished, or none was started. Wait: until then.
+bool platform_aside_start(void (*job)());
+bool platform_aside_done();
+void platform_aside_wait();
+#endif

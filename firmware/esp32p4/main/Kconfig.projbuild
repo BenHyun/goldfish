@@ -1,0 +1,30 @@
+menu "Goldfish"
+
+    config GOLDFISH_OLD_PANEL
+        bool "Old panel"
+        default n
+        help
+            Guition fits two JD9165 panels under the same board name, with
+            different settings. Turn this on if the screen stays blank or
+            shows stripes with the default.
+
+    config GOLDFISH_USB_OFF
+        bool "Disconnect the USB port while running"
+        default n
+        help
+            The ESP32-P4 has a USB serial and JTAG port in hardware, reachable
+            whatever the firmware does, and JTAG can read RAM. With this on,
+            the firmware disconnects it at start: the board can then only be
+            flashed after Update firmware, or with BOOT held while plugging in.
+            Off by default, so that a flasher can connect at any time.
+
+    config GOLDFISH_DUAL_BOOT
+        bool "Share the board with Kern"
+        default n
+        help
+            For the bundle that has Kern in the same flash, set through
+            sdkconfig.dual. Kern starts first, with its calculator and PIN, and
+            hands over. This build has "Switch to Kern" on Home in place of the
+            calculator cover's settings, and saves nothing at all.
+
+endmenu

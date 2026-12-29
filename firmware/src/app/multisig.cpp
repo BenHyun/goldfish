@@ -324,8 +324,15 @@ static MsResult setup_file(const char *in, char *out, size_t cap) {
     return MS_OK;
 }
 
+static char text_a[MAX_TEXT], text_b[MAX_TEXT];
+
+void multisig_text_wipe() {
+    secure_zero(text_a, sizeof(text_a));
+    secure_zero(text_b, sizeof(text_b));
+}
+
 MsResult multisig_load(const char *text, size_t len, bool replace) {
-    static char a[MAX_TEXT], b[MAX_TEXT];
+    char (&a)[MAX_TEXT] = text_a, (&b)[MAX_TEXT] = text_b;
     while (len && (text[0] == ' ' || text[0] == '\n' || text[0] == '\r' || text[0] == '\t')) { text++; len--; }
     while (len && (text[len - 1] == ' ' || text[len - 1] == '\n' || text[len - 1] == '\r' || text[len - 1] == '\t')) len--;
     if (len >= sizeof(a)) return MS_NOT_DESCRIPTOR;

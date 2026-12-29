@@ -2,6 +2,7 @@
 // Visual system for the 240x320 screen: colour tokens, fonts and the few
 // components every screen is built from. Layout grid: 16px side margins,
 // 208px content width, 48px top bar, primary action pinned 16px from the bottom.
+// With GOLDFISH_WIDE (the 7" board) it is 512x300: content left, buttons right.
 #include <lvgl.h>
 
 LV_FONT_DECLARE(inter_13);
@@ -65,7 +66,17 @@ namespace th {
 extern const lv_color_t BG, SURFACE, SURFACE_2, BORDER, TEXT, TEXT_2, TEXT_3;
 extern const lv_color_t ACCENT, ACCENT_DIM, GREEN, GREEN_DIM, RED, RED_DIM, AMBER, AMBER_DIM;
 
+#ifdef GOLDFISH_WIDE
+// A wide screen (1024x600, each unit two pixels). Under the bar, content CW wide
+// at the left and the buttons in a column AW wide at the right (pane() in ui.cpp).
+constexpr int W = 512, H = 300, M = 16, CW = 304, BAR = 48;
+#else
 constexpr int W = 240, H = 320, M = 16, CW = W - 2 * M, BAR = 48;
+#endif
+constexpr bool WIDE = W > H;
+constexpr int LW = W - 2 * M;       // a list that has the screen to itself
+constexpr int AW = 152;             // wide only: the column of buttons
+constexpr int MSG_W = WIDE ? 400 : CW;   // text of a message that has the screen to itself
 constexpr int CARD_PX = 14, CARD_PY = 12, CARD_IW = CW - 2 * CARD_PX;   // card padding, inner width
 constexpr int BTN_H = 48;
 

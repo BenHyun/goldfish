@@ -37,7 +37,11 @@
 //        words in order, "?" where unread; tap one -> its picture -> Change /
 //        Remove / Add a word before (keyboard, then back to the list) -> "Matches
 //        my backup" once there are 12/24 words with a valid checksum -> Wallet
+//   Home -> Load mnemonic -> Dot plate (wide screens only) -> what to show -> the camera, a tap takes the photo
+//        -> the photo, a ring on every dot read (tap to add or remove one; Move grid) with the words beside it
+//        -> a second plate for 24 words, or -> Check words, as above
 //   Home -> New seed (12 words; Seed words 12 | 24 in the three dots' menu) -> dice rolls | coin flips | draw words + coins for the last
+//        (wide screens: dice photo, too: 50 dice at once -> each die's number on the photo -> one by one)
 //        -> (rolls or flips look made up? start over, or "I really rolled these")
 //        -> offline warning -> write down the words -> Seed ready: Test backup (asks: all written down?
 //        -> Enter words: types it in again from the backup, which tests it) | Use now (asks: the backup is untested -> Wallet)
@@ -45,6 +49,7 @@
 //        -> SeedQR -> a QR card: whole SeedQR, each block,
 //        optional card check
 //        -> Word numbers -> each word's place in the BIP-39 word list (1 to 2048), for metal
+//        -> Dot plate (wide screens only) -> 12 words as dots on a grid, with guide dots along two edges
 //        -> Hole punch -> You need | Word numbers | How it works | Start at the top | The back
 //           -> each washer's front (the word's number as dots), then its back (the word's place)
 //   Home -> tap the version -> Update firmware? -> Restart: the board's ROM
@@ -98,12 +103,29 @@ enum UiScreen {
     UI_PAGE_READING,     // progress while the page's words are read
     UI_PAGE_REVIEW,      // the words found, as one list to check against the backup
     UI_PAGE_WORD,        // one of them: its picture; change, remove, or add one before it
+    UI_BACKUP_PLATE,     // dot plate: which dots to punch in a blank 50 mm plate, 12 words each
+    UI_PLATE_GUIDE,      // reading one back: what the camera needs to see
+    UI_PLATE_SCAN,       // the camera, and a photo
+    UI_PLATE_PHOTO,      // the photo with the dots that were read, to correct
+    UI_PLATE_NEXT,       // a second plate, check the dots, or on to the words
+    UI_BACKUP_GRID,      // metal plate: which squares to mark on a plate with 12 columns, 12 words at a time
+    UI_GRID_GUIDE,       // reading one back: what the camera needs to see
+    UI_GRID_SCAN,        // the camera, and a photo
+    UI_GRID_PHOTO,       // the photo with the marks that were read, to correct
+    UI_DICE_GUIDE,       // dice photo (with GOLDFISH_PLATE): what the camera needs to see
+    UI_DICE_SCAN,        // the camera, and a photo
+    UI_DICE_PHOTO,       // the photo with the number read on every die
+    UI_DICE_CHECK,       // one of them, large, to compare and correct
+    UI_COVER,            // the calculator cover (with GOLDFISH_COVER): on or off, from Home
+    UI_COVER_CODE,       // the code that opens it, typed twice
+    UI_LOAD,             // the ways to load a seed one has, from Home (with GOLDFISH_PLATE)
     UI_UPDATE,           // restart into the USB bootloader, from the version on Home
 };
 
 void ui_build();               // shows the home screen
 // Restarts into the RP2350's USB bootloader; never returns. One per target.
 void platform_reboot_to_bootloader();
+void platform_reboot_to_kern();   // with GOLDFISH_DUAL, from Home: no seed is loaded
 // Backlight in percent (100 = full). One per target.
 void platform_backlight(int percent);
 // The display was set to 320x240 (on) or back to 240x320: turn the panel and

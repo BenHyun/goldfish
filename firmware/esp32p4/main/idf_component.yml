@@ -1,0 +1,8 @@
+# Exact versions: the ones the camera, the touch and LVGL are known to work with.
+dependencies:
+  idf: ">=6.1"
+  lvgl/lvgl: "==9.2.2"
+  espressif/esp_video: "==2.6.0"
+  espressif/esp_cam_sensor: "==2.7.0"
+  espressif/esp_lcd_touch: "==1.2.1"
+  espressif/esp_lcd_touch_gt911: "==1.2.2"

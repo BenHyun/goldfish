@@ -56,6 +56,7 @@ bool qrscan_frame(const uint8_t *gray, QrPayload *out) {
 }
 
 int qrscan_finders() { return q ? finders : 0; }
+int qrscan_dots() { return 0; }   // quirc reads solid codes only
 bool qrscan_outline(int xy[8]) {
     if (!q || !located) return false;
     memcpy(xy, outline, sizeof(outline));

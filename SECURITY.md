@@ -24,7 +24,8 @@ Only the latest release is fixed.
   While it's powered they are in RAM.
 - The board has no Wi-Fi or Bluetooth hardware, and the firmware has no USB
   stack. It is still USB-powered, and its ROM bootloader stays reachable over
-  USB.
+  USB. (The experimental port in `firmware/esp32p4` is for a board that has both:
+  its README says what differs.)
 - There is no secure boot: the bootloader takes any UF2. Whoever can hold
   BOOT and plug the board in can flash other firmware. The firmware doesn't use
   the RP2350's secure boot or lock its debug port.
