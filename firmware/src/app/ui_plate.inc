@@ -52,17 +52,28 @@ static void plate_shot_free(PlateShot *s) {
     secure_zero(s, sizeof(*s));
 }
 
+static void dice_wipe();   // ui_dice.inc
 static void plate_wipe() {
     if (plate_timer) { lv_timer_delete(plate_timer); plate_timer = nullptr; }
     platform_aside_wait();   // it reads the photo
     platform_camera_square(false);
     for (PlateShot &s : plates) plate_shot_free(&s);
+    dice_wipe();
     secure_zero(&plate_result, sizeof(plate_result));
     secure_zero(plate_pic, sizeof(plate_pic));
     secure_zero(plate_ref, sizeof(plate_ref));
     plate_i = plate_taken = plate_first = 0;
     plate_marked = plate_held = -1;
     plate_fresh = plate_placing = plate_unread = plate_unsure = plate_unclear = plate_working = plate_armed = false;
+}
+
+// Leaving a screen: its live view ends with it. (A job's timer is gone before its result is shown.)
+static void plate_live_stop() {
+    if (plate_working || !plate_timer) return;
+    lv_timer_delete(plate_timer);
+    plate_timer = nullptr;
+    plate_armed = false;
+    platform_camera_square(false);
 }
 
 static bool plate_is_word(uint16_t number) { return number >= 1 && number <= 2048; }
@@ -271,21 +282,31 @@ static void plate_job() {
                             : seed_plate_detect_blank(s.photo, s.side, &plate_result);
 }
 
-static void plate_job_tick(lv_timer_t *);
-static void plate_start(bool placed) {
-    plate_placed = placed;
-    plate_ok = false;
+// Shared with the dice photo (ui_dice.inc) up to square_job_over(), and square_tick() and square_scan() below.
+static void square_job(const char *msg, void (*job)(), lv_timer_cb_t tick) {
     plate_working = true;
-    loading_show("Reading the dots" "\xE2\x80\xA6");
+    loading_show(msg);
     lv_obj_add_flag(loading, LV_OBJ_FLAG_CLICKABLE);   // no taps on what it covers
     if (plate_timer) lv_timer_delete(plate_timer);
-    plate_timer = lv_timer_create(plate_job_tick, 30, nullptr);
-    if (platform_aside_start(plate_job)) return;
+    plate_timer = lv_timer_create(tick, 30, nullptr);
+    if (platform_aside_start(job)) return;
     lv_timer_delete(plate_timer);
     plate_timer = nullptr;
     plate_working = false;
     loading_hide();
     plate_say("Out of memory. Restart the device.", AMBER);
+}
+static void square_job_over() {
+    lv_timer_delete(plate_timer);
+    plate_timer = nullptr;
+    plate_working = false;
+}
+
+static void plate_job_tick(lv_timer_t *);
+static void plate_start(bool placed) {
+    plate_placed = placed;
+    plate_ok = false;
+    square_job("Reading the dots" "\xE2\x80\xA6", plate_job, plate_job_tick);
 }
 
 static void plate_take_reading(PlateShot *s, int reading) {
@@ -333,9 +354,7 @@ static void plate_corners_reset(const PlateShot &s) {
 
 static void plate_job_tick(lv_timer_t *) {
     if (!platform_aside_done()) return;
-    lv_timer_delete(plate_timer);
-    plate_timer = nullptr;
-    plate_working = false;
+    square_job_over();
     PlateShot &s = plates[plate_i];
     if (plate_ok || !plate_placed) s.plate = plate_result;   // not read: its guess of where the plate is
     secure_zero(&plate_result, sizeof(plate_result));
@@ -357,14 +376,14 @@ static void plate_job_tick(lv_timer_t *) {
 }
 
 // The photo is taken once the view has held still after the tap, which shakes
-// it, or in the end anyway: as on Scan seed.
-static void plate_scan_tick(lv_timer_t *) {
+// it, or in the end anyway: as on Scan seed. True with the photo in *s.
+static bool square_tick(PlateShot *s) {
     int w, h;
     const uint8_t *f = platform_camera_frame(&w, &h);
     if (!f) {
         const char *err = platform_camera_error();
         if (err) plate_say(err, RED);
-        return;
+        return false;
     }
     const int side = LV_MIN(w, h), x0 = (w - side) / 2, y0 = (h - side) / 2;
     for (int y = 0; y < PIC; y++) {
@@ -379,25 +398,29 @@ static void plate_scan_tick(lv_timer_t *) {
         plate_ref[i] = v;
     }
     if (moved / (32 * 32) > STEADY_DIFF) plate_steady_at = lv_tick_get();
-    if (!plate_armed) return;
-    if (lv_tick_elaps(plate_steady_at) < ARM_STEADY_MS && lv_tick_elaps(plate_armed_at) < ARM_MAX_MS) return;
+    if (!plate_armed) return false;
+    if (lv_tick_elaps(plate_steady_at) < ARM_STEADY_MS && lv_tick_elaps(plate_armed_at) < ARM_MAX_MS) return false;
     plate_armed = false;
-    PlateShot &s = plates[plate_i];
-    plate_shot_free(&s);
-    s.photo = platform_camera_photo(&s.side);
-    if (!s.photo) { plate_say("No picture. Tap to try again.", AMBER); return; }
+    plate_shot_free(s);
+    s->photo = platform_camera_photo(&s->side);
+    if (!s->photo) { plate_say("No picture. Tap to try again.", AMBER); return false; }
     platform_camera_stop();
     platform_camera_square(false);
+    return true;
+}
+static void plate_scan_tick(lv_timer_t *) {
+    if (!square_tick(&plates[plate_i])) return;
     plate_fresh = true;
     plate_start(false);
 }
 
+static const char *square_hint;
 static void plate_arm_cb(lv_event_t *) {
     if (plate_working || !plate_timer) return;
     plate_armed = !plate_armed;
     plate_armed_at = plate_steady_at = lv_tick_get();
     if (plate_armed) plate_say("Hold still" "\xE2\x80\xA6", ACCENT);
-    else plate_say("All guide dots in view, then tap.");
+    else plate_say(square_hint);
 }
 
 static void plate_scan_back_cb(lv_event_t *) {
@@ -405,9 +428,8 @@ static void plate_scan_back_cb(lv_event_t *) {
     ui_goto(plate_taken ? UI_PLATE_NEXT : UI_PLATE_GUIDE);
 }
 
-static void build_plate_scan() {
-    plate_i = plate_taken;
-    for (int i = plate_i; i < PLATE_MAX; i++) plate_shot_free(&plates[i]);
+static void square_scan(const char *title, const char *hint, lv_event_cb_t back, lv_timer_cb_t tick) {
+    square_hint = hint;
     plate_armed = false;
     plate_steady_at = lv_tick_get();
     secure_zero(plate_pic, sizeof(plate_pic));
@@ -416,7 +438,7 @@ static void build_plate_scan() {
     platform_camera_square(true);
     lv_obj_t *scr = screen();
     lv_obj_add_event_cb(plate_picture(scr), plate_arm_cb, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t *bar = topbar(scr, plate_i ? "Plate 2" : "Dot plate", plate_scan_back_cb);
+    lv_obj_t *bar = topbar(scr, title, back);
     lv_obj_set_width(bar, PIC_X - 8);
     lv_obj_t *rot = lv_button_create(bar);   // turns the picture around, as on Scan seed
     lv_obj_remove_style_all(rot);
@@ -425,11 +447,17 @@ static void build_plate_scan() {
     lv_obj_add_event_cb(rot, [](lv_event_t *) { platform_camera_rotate(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_center(text(rot, ICON_ROTATE, &icons_17, TEXT_2));
     plate_hint = plate_label(scr, "", &inter_15, TEXT_2, M, BAR + 16, PIC_X - 2 * M);
-    plate_say("All guide dots in view, then tap.");
+    plate_say(square_hint);
     plate_btn(btn_primary(scr, ICON_CAMERA "   Take photo", plate_arm_cb), M, H - M - BTN_H, PIC_X - 2 * M, BTN_H);
     show(scr);
     if (plate_timer) lv_timer_delete(plate_timer);
-    plate_timer = lv_timer_create(plate_scan_tick, 30, nullptr);
+    plate_timer = lv_timer_create(tick, 30, nullptr);
+}
+
+static void build_plate_scan() {
+    plate_i = plate_taken;
+    for (int i = plate_i; i < PLATE_MAX; i++) plate_shot_free(&plates[i]);
+    square_scan(plate_i ? "Plate 2" : "Dot plate", "All guide dots in view, then tap.", plate_scan_back_cb, plate_scan_tick);
 }
 
 // ---- the photo, straightened, with what was read

@@ -2183,8 +2183,12 @@ static const lv_image_dsc_t *page_strip_src() {
 static bool from_plate;      // the slots' words were read off a dot plate
 #ifdef GOLDFISH_PLATE
 static void plate_wipe();
+static void plate_live_stop();
+static void dice_forget_last();
 #else
 static void plate_wipe() {}
+static void plate_live_stop() {}
+static void dice_forget_last() {}
 #endif
 static bool slot_typed(const Slot &sl) { return sl.typed || (sl.piece < 0 && !from_plate); }
 
@@ -2217,6 +2221,7 @@ static void page_flow_wipe() {
 
 static void new_seed_wipe() {
     page_flow_wipe();
+    dice_forget_last();
     seedqr_wipe(&pending);
     secure_zero(entropy_in, sizeof(entropy_in));
     secure_zero(word_idx, sizeof(word_idx));
@@ -2312,23 +2317,34 @@ static void build_new_seed() {
     lv_obj_t *scr = screen();
     menu_dots(topbar(scr, "New seed", to_home_cb));   // Seed words 12 | 24
 
-    lv_obj_t *c = card(scr, LW, 3 * 62 + 2 + 2);
+#ifdef GOLDFISH_PLATE
+    constexpr int RH = 57, n = 4;
+#else
+    constexpr int RH = 62, n = 3;
+#endif
+    lv_obj_t *c = card(scr, LW, n * (RH + 1) + 1);
     lv_obj_set_style_pad_all(c, 0, 0);
     lv_obj_set_style_clip_corner(c, true, 0);
     lv_obj_align(c, LV_ALIGN_TOP_MID, 0, BAR + 4);
     char dice[24], coins[24];
     snprintf(dice, sizeof(dice), "%d rolls of one die", seed_dice_rolls(new_words));
     snprintf(coins, sizeof(coins), "%d coin flips", seed_coin_flips(new_words));
-    lv_obj_t *r1 = list_row(c, ICON_DICE, "Dice rolls", dice, method_cb, GO(UI_ENTROPY_DICE));
-    lv_obj_align(r1, LV_ALIGN_TOP_MID, 0, 0);
-    divider(c, 62);
-    lv_obj_t *r2 = list_row(c, ICON_COINS, "Coin flips", coins, method_cb, GO(UI_ENTROPY_COINS));
-    lv_obj_align(r2, LV_ALIGN_TOP_MID, 0, 63);
-    divider(c, 125);
     char draw[32];
     snprintf(draw, sizeof(draw), "%d from a hat", new_words);
-    lv_obj_t *r3 = list_row(c, ICON_KEYBOARD, "Draw words", draw, draw_cb);
-    lv_obj_align(r3, LV_ALIGN_TOP_MID, 0, 126);
+    int y = 0;
+    auto row = [&](lv_obj_t *r) {
+        lv_obj_set_height(r, RH);
+        lv_obj_align(r, LV_ALIGN_TOP_MID, 0, y);
+        if (y) divider(c, y - 1);
+        y += RH + 1;
+    };
+#ifdef GOLDFISH_PLATE
+    row(list_row(c, ICON_CAMERA, "Dice photo", new_words == 24 ? "50 dice at once, twice" : "50 dice at once", method_cb,
+                 GO(UI_DICE_GUIDE)));
+#endif
+    row(list_row(c, ICON_DICE, "Dice rolls", dice, method_cb, GO(UI_ENTROPY_DICE)));
+    row(list_row(c, ICON_COINS, "Coin flips", coins, method_cb, GO(UI_ENTROPY_COINS)));
+    row(list_row(c, ICON_KEYBOARD, "Draw words", draw, draw_cb));
     show(scr);
 }
 
@@ -2368,7 +2384,8 @@ void ui_entropy_input(char c) {
 
 void ui_entropy_accept() {
     UiScreen s = ui_current();
-    if ((s != UI_ENTROPY_SUSPECT && s != UI_ENTROPY_DICE && s != UI_ENTROPY_COINS) || entropy_n != entropy_needed()) return;
+    if ((s != UI_ENTROPY_SUSPECT && s != UI_ENTROPY_DICE && s != UI_ENTROPY_COINS && s != UI_DICE_PHOTO) ||
+        entropy_n != entropy_needed()) return;
     bool ok = final_flips   ? seed_final_word(word_idx, new_words, entropy_in, &pending)
               : entropy_dice ? seed_from_dice(entropy_in, entropy_n, new_words, &pending)
                              : seed_from_coins(entropy_in, entropy_n, new_words, &pending);
@@ -2515,6 +2532,13 @@ static void build_entropy(bool dice) {
         entropy_key(scr, x0 + kw + 8, y0, kw, kh, ICON_TAILS, "Tails = 0", '0');
     }
     lv_obj_align(quiet_link(scr, "Undo", entropy_undo_cb, nullptr), LV_ALIGN_BOTTOM_MID, IX, WIDE ? -M : -8);
+#ifdef GOLDFISH_PLATE
+    if (dice) {   // the rest, or all of them, off a photo
+        lv_obj_t *photo = btn_ghost(scr, ICON_CAMERA "   Photo", go_cb, GO(UI_DICE_GUIDE), TEXT);
+        lv_obj_set_size(photo, IW, 44);
+        lv_obj_align(photo, LV_ALIGN_BOTTOM_MID, IX, -M - 40);
+    }
+#endif
     entropy_refresh();
     show(scr);
 }
@@ -4035,6 +4059,7 @@ static void build_backup_numbers() {
 
 #ifdef GOLDFISH_PLATE
 #include "ui_plate.inc"
+#include "ui_dice.inc"
 #endif
 
 // ---------------------------------------------------------------- hole punch
@@ -5183,7 +5208,8 @@ static bool seed_entry_screen(UiScreen s) {
     return s == UI_NEW_SEED || s == UI_ENTROPY_DICE || s == UI_ENTROPY_COINS || s == UI_ENTROPY_SUSPECT ||
            s == UI_ENTER_WORDS ||
            s == UI_PAGE_FOUND || s == UI_PAGE_READING || s == UI_PAGE_REVIEW || s == UI_PAGE_WORD ||
-           s == UI_PLATE_GUIDE || s == UI_PLATE_SCAN || s == UI_PLATE_PHOTO || s == UI_PLATE_NEXT;
+           s == UI_PLATE_GUIDE || s == UI_PLATE_SCAN || s == UI_PLATE_PHOTO || s == UI_PLATE_NEXT ||
+           s == UI_DICE_GUIDE || s == UI_DICE_SCAN || s == UI_DICE_PHOTO || s == UI_DICE_CHECK;
 }
 // New seed's warning, words and Seed ready, and the QR card for the loaded seed.
 static bool backup_screen(UiScreen s) {
@@ -5558,7 +5584,9 @@ void ui_goto(UiScreen s) {
     // (Words found shows preview_buf: the photo, kept there; scanning stopped before it)
     // Reading words keeps the camera on: a camera just woken gave blank frames, and the
     // sharp picture comes right after the still (the reading step stops it).
-    if (s != UI_SCAN_SEED && s != UI_SCAN && s != UI_BACKUP_SCAN && s != UI_PAGE_FOUND && s != UI_PLATE_SCAN) scan_stop(s != UI_PAGE_READING);
+    plate_live_stop();   // first: its timer would start the camera again
+    if (s != UI_SCAN_SEED && s != UI_SCAN && s != UI_BACKUP_SCAN && s != UI_PAGE_FOUND && s != UI_PLATE_SCAN && s != UI_DICE_SCAN)
+        scan_stop(s != UI_PAGE_READING);
     if (s != UI_PASSPHRASE) pass_wipe();
     if (s != UI_EXPORT_XPUB && s != UI_MULTISIG_KEY) key_details = false;
     if (s != UI_PASSPHRASE && s != UI_SCAN) pass_from_scan = false;
@@ -5626,6 +5654,10 @@ void ui_goto(UiScreen s) {
         case UI_UPDATE: build_update(); break;
 #ifdef GOLDFISH_PLATE
         case UI_LOAD: build_load(); break;
+        case UI_DICE_GUIDE: build_dice_guide(); break;
+        case UI_DICE_SCAN: build_dice_scan(); break;
+        case UI_DICE_PHOTO: build_dice_photo(); break;
+        case UI_DICE_CHECK: build_dice_check(); break;
         case UI_BACKUP_PLATE: build_backup_plate(); break;
         case UI_PLATE_GUIDE: build_plate_guide(); break;
         case UI_PLATE_SCAN: build_plate_scan(); break;
@@ -5633,6 +5665,7 @@ void ui_goto(UiScreen s) {
         case UI_PLATE_NEXT: build_plate_next(); break;
 #else
         case UI_LOAD: case UI_BACKUP_PLATE: case UI_PLATE_GUIDE: case UI_PLATE_SCAN: case UI_PLATE_PHOTO: case UI_PLATE_NEXT:
+        case UI_DICE_GUIDE: case UI_DICE_SCAN: case UI_DICE_PHOTO: case UI_DICE_CHECK:
             break;   // nothing leads there
 #endif
     }

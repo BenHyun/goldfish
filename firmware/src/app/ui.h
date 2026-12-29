@@ -41,6 +41,7 @@
 //        -> the photo, a ring on every dot read (tap to add or remove one; Move grid) with the words beside it
 //        -> a second plate for 24 words, or -> Check words, as above
 //   Home -> New seed (12 words; Seed words 12 | 24 in the three dots' menu) -> dice rolls | coin flips | draw words + coins for the last
+//        (wide screens: dice photo, too: 50 dice at once -> each die's number on the photo -> one by one)
 //        -> (rolls or flips look made up? start over, or "I really rolled these")
 //        -> offline warning -> write down the words -> Seed ready: Test backup (asks: all written down?
 //        -> Enter words: types it in again from the backup, which tests it) | Use now (asks: the backup is untested -> Wallet)
@@ -107,6 +108,10 @@ enum UiScreen {
     UI_PLATE_SCAN,       // the camera, and a photo
     UI_PLATE_PHOTO,      // the photo with the dots that were read, to correct
     UI_PLATE_NEXT,       // a second plate, check the dots, or on to the words
+    UI_DICE_GUIDE,       // dice photo (with GOLDFISH_PLATE): what the camera needs to see
+    UI_DICE_SCAN,        // the camera, and a photo
+    UI_DICE_PHOTO,       // the photo with the number read on every die
+    UI_DICE_CHECK,       // one of them, large, to compare and correct
     UI_LOAD,             // the ways to load a seed one has, from Home (with GOLDFISH_PLATE)
     UI_UPDATE,           // restart into the USB bootloader, from the version on Home
 };

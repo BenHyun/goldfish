@@ -13,8 +13,14 @@ one punched dot for each bit of a word's number, twelve words to a plate. Back
 up, Dot plate shows where to punch; Load mnemonic, Dot plate takes a photo, reads
 it and lets you correct single dots on the photo. The layout is Kern's "blank
 plate", so either device reads the other's. The code is `../src/app/ui_plate.inc`
-(`GOLDFISH_PLATE`; the simulator needs `components/seed_plate` and
-`components/dot_qr/blob_grid.c` with it).
+(`GOLDFISH_PLATE`; the simulator needs `components/seed_plate`,
+`components/dice_detect` and `components/dot_qr/blob_grid.c` with it).
+
+New seed also takes a **dice photo**: 50 loose dice are read at once, each
+number is shown on the photo, and every die can be compared and corrected one by
+one. The rolls count row by row from the top left and make the same seed as
+tapping them in would. 24 words take two photos. The code is
+`../src/app/ui_dice.inc`.
 
 **Test seeds only for now.** What differs from the RP2350 board:
 
@@ -67,6 +73,7 @@ Restart, every time; unplug the board once after flashing.
 - `components/dot_qr`: Kern's reader of SeedQRs marked as one dot a module or
   punched as dents in metal, MIT, see `LICENSE-kern`. It runs on the second
   core, as one look can take longer than several frames.
+- `components/dice_detect`: Kern's dice reader, MIT, see `LICENSE-kern`.
 - `components/seed_plate`: Kern's reader of metal plates, MIT, see
   `LICENSE-kern`.
 - `components/esp_lcd_jd9165`, `components/esp_cam_ov02c10`: Espressif's and
