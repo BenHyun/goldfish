@@ -4,7 +4,11 @@
 #include "esp_check.h"
 #include "esp_lcd_jd9165.h"
 #include "esp_lcd_mipi_dsi.h"
+#include "esp_lcd_panel_commands.h"
+#include "esp_lcd_panel_io.h"
 #include "esp_ldo_regulator.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *TAG = "panel";
 
@@ -198,6 +202,19 @@ static const jd9165_lcd_init_cmd_t panel_init_cmds[] = {
 #define PANEL_VSYNC_BACK 21
 #endif
 
+static esp_lcd_panel_io_handle_t io;
+
+// Its power stays on through a restart and in the ROM's download mode, but the
+// picture's signal stops. Left lit up without one, liquid crystal takes a charge
+// that shows as stains for a while. Asleep, the panel drives it no more.
+void panel_sleep(void) {
+  if (!io) return;
+  esp_lcd_panel_io_tx_param(io, LCD_CMD_DISPOFF, NULL, 0);
+  vTaskDelay(pdMS_TO_TICKS(40));
+  esp_lcd_panel_io_tx_param(io, LCD_CMD_SLPIN, NULL, 0);
+  vTaskDelay(pdMS_TO_TICKS(120));
+}
+
 esp_err_t panel_new(esp_lcd_panel_handle_t *panel) {
   static esp_ldo_channel_handle_t phy_power;
   const esp_ldo_channel_config_t ldo = {.chan_id = 3, .voltage_mv = 2500};
@@ -208,7 +225,6 @@ esp_err_t panel_new(esp_lcd_panel_handle_t *panel) {
       .bus_id = 0, .num_data_lanes = 2, .lane_bit_rate_mbps = 750};
   ESP_RETURN_ON_ERROR(esp_lcd_new_dsi_bus(&bus_cfg, &bus), TAG, "DSI bus");
 
-  esp_lcd_panel_io_handle_t io = NULL;
   const esp_lcd_dbi_io_config_t io_cfg = {
       .virtual_channel = 0, .lcd_cmd_bits = 8, .lcd_param_bits = 8};
   ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_dbi(bus, &io_cfg, &io), TAG, "panel IO");

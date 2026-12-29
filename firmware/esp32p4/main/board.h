@@ -17,6 +17,7 @@ extern "C" {
 #endif
 // The JD9165 over MIPI-DSI, RGB565, one frame buffer.
 esp_err_t panel_new(esp_lcd_panel_handle_t *panel);
+void panel_sleep(void);
 i2c_master_bus_handle_t board_i2c(void);
 #ifdef __cplusplus
 }
