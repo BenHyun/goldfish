@@ -55,7 +55,8 @@ while plugging the board in. Unplug it once after flashing.
 - `components/k_quirc`: [Kern's QR decoder](https://github.com/odudex/k_quirc),
   MIT, in place of `../lib/quirc`. It reads codes with a shadow over them; it
   stops at version 27 (125x125 modules).
-- `components/dot_qr`: Kern's reader of SeedQRs marked or punched as one dot a
-  module, MIT, see `LICENSE-kern`.
+- `components/dot_qr`: Kern's reader of SeedQRs marked as one dot a module or
+  punched as dents in metal, MIT, see `LICENSE-kern`. It runs on the second
+  core, as one look can take longer than several frames.
 - `components/esp_lcd_jd9165`, `components/esp_cam_ov02c10`: Espressif's and
   Guition's drivers as adapted there, Apache-2.0 (in their headers).
