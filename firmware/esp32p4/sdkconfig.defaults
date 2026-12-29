@@ -22,6 +22,13 @@ CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 # A crash restarts the device; its RAM is never written to flash or printed.
 CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y
+# Nor is anything else printed, over USB or UART.
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+# The USB port itself stays on, to flash the board (see GOLDFISH_USB_OFF).
+CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y
 # LVGL reads ../include/lv_conf.h instead.
 # CONFIG_LV_CONF_SKIP is not set
 # CONFIG_LV_BUILD_EXAMPLES is not set

@@ -19,6 +19,11 @@ if(NOT CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT OR CONFIG_ESP_COREDUMP_ENABLE)
         "Crash output is on. Set CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT=y and "
         "CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y, or delete the old sdkconfig.")
 endif()
+if(NOT CONFIG_ESP_CONSOLE_NONE OR NOT CONFIG_ESP_CONSOLE_SECONDARY_NONE)
+    message(FATAL_ERROR
+        "Log output is on. Set CONFIG_ESP_CONSOLE_NONE=y and "
+        "CONFIG_ESP_CONSOLE_SECONDARY_NONE=y, or delete the old sdkconfig.")
+endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE GOLDFISH_ESP32P4 GOLDFISH_WIDE)
 target_linker_script(${COMPONENT_LIB} INTERFACE "internal_ram.ld")
 if(NOT CONFIG_GOLDFISH_USB_OFF)

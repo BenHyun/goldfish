@@ -561,7 +561,9 @@ static void build_home() {
     lv_obj_t *create = quiet_link(scr, ICON_DICE "  Create new seed", new_seed_cb, nullptr);
     if (WIDE) lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 68);
     else lv_obj_align(create, LV_ALIGN_BOTTOM_MID, 0, -4);
+#ifndef GOLDFISH_USB_SERIAL   // else a flasher connects without it
     if (WIDE) lv_obj_align(quiet_link(scr, "Update firmware", go_cb, GO(UI_UPDATE)), LV_ALIGN_BOTTOM_MID, W / 4 - M / 2, -4);
+#endif
     show(scr);
 }
 
