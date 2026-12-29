@@ -108,6 +108,10 @@ enum UiScreen {
     UI_PLATE_SCAN,       // the camera, and a photo
     UI_PLATE_PHOTO,      // the photo with the dots that were read, to correct
     UI_PLATE_NEXT,       // a second plate, check the dots, or on to the words
+    UI_BACKUP_GRID,      // metal plate: which squares to mark on a plate with 12 columns, 12 words at a time
+    UI_GRID_GUIDE,       // reading one back: what the camera needs to see
+    UI_GRID_SCAN,        // the camera, and a photo
+    UI_GRID_PHOTO,       // the photo with the marks that were read, to correct
     UI_DICE_GUIDE,       // dice photo (with GOLDFISH_PLATE): what the camera needs to see
     UI_DICE_SCAN,        // the camera, and a photo
     UI_DICE_PHOTO,       // the photo with the number read on every die

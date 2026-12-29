@@ -16,6 +16,11 @@ plate", so either device reads the other's. The code is `../src/app/ui_plate.inc
 (`GOLDFISH_PLATE`; the simulator needs `components/seed_plate`,
 `components/dice_detect` and `components/dot_qr/blob_grid.c` with it).
 
+**Metal plates** sold for seeds, with a square for each bit, work too: 12 or 24
+rows, twelve columns from 2048 to 1 or from 1 to 2048. Back up, Metal plate shows
+which squares to mark, and Load mnemonic, Metal plate reads a photo of one. The
+code is `../src/app/ui_grid.inc`.
+
 New seed also takes a **dice photo**: 50 loose dice are read at once, each
 number is shown on the photo, and every die can be compared and corrected one by
 one. The rolls count row by row from the top left and make the same seed as

@@ -595,9 +595,10 @@ static void build_load() {
     const Row rows[] = {
         {ICON_QR, "SeedQR", "Printed, dotted or punched. Written words, too", go_cb, GO(UI_SCAN_SEED)},
         {ICON_HASH, "Dot plate", "Dots in a blank 50 mm plate", go_cb, GO(UI_PLATE_GUIDE)},
+        {ICON_SIGN, "Metal plate", "Marked squares, columns 2048 to 1 or 1 to 2048", go_cb, GO(UI_GRID_GUIDE)},
         {ICON_KEYBOARD, "Enter words", "On the keyboard", restore_cb, nullptr},
     };
-    constexpr int RH = 66, n = sizeof(rows) / sizeof(*rows);
+    constexpr int RH = 55, n = sizeof(rows) / sizeof(*rows);
     lv_obj_t *c = card(scr, LW, n * RH + n - 1);
     lv_obj_set_style_pad_all(c, 0, 0);
     lv_obj_set_style_clip_corner(c, true, 0);
@@ -2099,7 +2100,7 @@ static uint8_t qr_buf[qrcodegen_BUFFER_LEN_FOR_VERSION(2)];   // the pending see
 static int qr_n;                         // modules per side, 0: none
 static int block_i;
 static bool backup_existing;             // backing up the loaded seed, not a new one
-static int backup_kind;                  // what the warning leads to: 0 the words, 1 the QR card, 2 word numbers, 3 hole punch, 4 dot plate
+static int backup_kind;                  // what the warning leads to: 0 the words, 1 the QR card, 2 word numbers, 3 hole punch, 4 dot plate, 5 metal plate
 static bool backup_menu;                 // started from the Back up menu: Cancel and the last step go back there
 static int punch_step, punch_i;          // hole punch: which page before the washers, which washer
 static bool punch_back;                  // its back, after its front
@@ -2183,7 +2184,7 @@ static const lv_image_dsc_t *page_strip_src() {
     return &page_strip_dsc;
 }
 
-static bool from_plate;      // the slots' words were read off a dot plate
+static bool from_plate;      // the slots' words were read off a dot plate or a metal plate
 #ifdef GOLDFISH_PLATE
 static void plate_wipe();
 static void plate_live_stop();
@@ -2312,6 +2313,7 @@ static void backup_numbers_cb(lv_event_t *) { backup_start(2); }
 static void backup_punch_cb(lv_event_t *) { backup_start(3); }
 #ifdef GOLDFISH_PLATE
 static void backup_plate_cb(lv_event_t *) { backup_start(4); }
+static void backup_grid_cb(lv_event_t *) { backup_start(5); }
 #endif
 // Leaving the Back up menu: back to Wallet options, where it was opened.
 static void backup_exit_cb(lv_event_t *) { ui_goto(UI_WALLET_OPTIONS); }
@@ -3704,7 +3706,7 @@ static void build_backup_warning() {
                 : backup_menu ? btn_ghost(scr, "Cancel", go_cb, GO(UI_BACKUP_OPTIONS), TEXT)
                               : btn_ghost(scr, "Discard", backup_cancel_cb, nullptr, TEXT),
                 btn_primary(scr, "I understand", go_cb,
-                            GO(child_out ? UI_CHILD_QR : backup_kind == 4 ? UI_BACKUP_PLATE : backup_kind == 3 ? UI_BACKUP_PUNCH_INTRO : backup_kind == 2 ? UI_BACKUP_NUMBERS
+                            GO(child_out ? UI_CHILD_QR : backup_kind == 5 ? UI_BACKUP_GRID : backup_kind == 4 ? UI_BACKUP_PLATE : backup_kind == 3 ? UI_BACKUP_PUNCH_INTRO : backup_kind == 2 ? UI_BACKUP_NUMBERS
                                : backup_kind == 1 ? UI_BACKUP_QR : UI_BACKUP_WORDS)));
     show(scr);
 }
@@ -3998,9 +4000,9 @@ static void build_backup_options() {
     backup_kind = 0;
     topbar(scr, "Back up", backup_exit_cb);
 #ifdef GOLDFISH_PLATE
-    const int RH = 46;
+    constexpr int RH = 70, COLS = 2, CARD_W = (LW - 8) / 2;   // too many for one column
 #else
-    const int RH = 58;
+    constexpr int RH = 58, COLS = 1, CARD_W = LW;
 #endif
     struct Row { const char *icon, *title, *sub; lv_event_cb_t cb; };
     const Row rows[] = {
@@ -4010,18 +4012,22 @@ static void build_backup_options() {
         {ICON_WASHER, "Hole punch", "Dots in steel washers", backup_punch_cb},
 #ifdef GOLDFISH_PLATE
         {ICON_HASH, "Dot plate", "Dots in a blank 50 mm plate", backup_plate_cb},
+        {ICON_SIGN, "Metal plate", "Squares, 2048 to 1", backup_grid_cb},
 #endif
     };
-    const int n = sizeof(rows) / sizeof(*rows);
-    lv_obj_t *c = card(scr, LW, n * RH + n - 1);
-    lv_obj_set_style_pad_all(c, 0, 0);
-    lv_obj_set_style_clip_corner(c, true, 0);
-    lv_obj_align(c, LV_ALIGN_TOP_MID, 0, BAR + 8);
-    for (int i = 0; i < n; i++) {
-        if (i) divider(c, i * (RH + 1) - 1);
-        lv_obj_t *r = list_row(c, rows[i].icon, rows[i].title, rows[i].sub, rows[i].cb, nullptr);
-        lv_obj_set_height(r, RH);
-        lv_obj_align(r, LV_ALIGN_TOP_MID, 0, i * (RH + 1));
+    constexpr int n = sizeof(rows) / sizeof(*rows) / COLS;   // in each column
+    for (int k = 0; k < COLS; k++) {
+        lv_obj_t *c = card(scr, CARD_W, n * RH + n - 1);
+        lv_obj_set_style_pad_all(c, 0, 0);
+        lv_obj_set_style_clip_corner(c, true, 0);
+        lv_obj_align(c, LV_ALIGN_TOP_MID, COLS == 1 ? 0 : (2 * k - 1) * (CARD_W + 8) / 2, BAR + 8);
+        for (int i = 0; i < n; i++) {
+            if (i) divider(c, i * (RH + 1) - 1);
+            const Row &row = rows[k * n + i];
+            lv_obj_t *r = list_row(c, row.icon, row.title, row.sub, row.cb, nullptr);
+            lv_obj_set_height(r, RH);
+            lv_obj_align(r, LV_ALIGN_TOP_MID, 0, i * (RH + 1));
+        }
     }
     show(scr);
 }
@@ -4062,6 +4068,7 @@ static void build_backup_numbers() {
 
 #ifdef GOLDFISH_PLATE
 #include "ui_plate.inc"
+#include "ui_grid.inc"
 #include "ui_dice.inc"
 #endif
 
@@ -5212,12 +5219,13 @@ static bool seed_entry_screen(UiScreen s) {
            s == UI_ENTER_WORDS ||
            s == UI_PAGE_FOUND || s == UI_PAGE_READING || s == UI_PAGE_REVIEW || s == UI_PAGE_WORD ||
            s == UI_PLATE_GUIDE || s == UI_PLATE_SCAN || s == UI_PLATE_PHOTO || s == UI_PLATE_NEXT ||
+           s == UI_GRID_GUIDE || s == UI_GRID_SCAN || s == UI_GRID_PHOTO ||
            s == UI_DICE_GUIDE || s == UI_DICE_SCAN || s == UI_DICE_PHOTO || s == UI_DICE_CHECK;
 }
 // New seed's warning, words and Seed ready, and the QR card for the loaded seed.
 static bool backup_screen(UiScreen s) {
     return s == UI_BACKUP_WARNING || s == UI_BACKUP_WORDS || s == UI_BACKUP_QR || s == UI_BACKUP_NUMBERS ||
-           s == UI_BACKUP_PUNCH_INTRO || s == UI_BACKUP_PUNCH || s == UI_BACKUP_PLATE ||
+           s == UI_BACKUP_PUNCH_INTRO || s == UI_BACKUP_PUNCH || s == UI_BACKUP_PLATE || s == UI_BACKUP_GRID ||
            s == UI_BACKUP_OPTIONS ||
            s == UI_BACKUP_BLOCK || s == UI_BACKUP_SCAN || s == UI_SEED_READY || s == UI_CHILD_READY ||
            s == UI_CHILD_EXPORT || s == UI_CHILD_QR;
@@ -5600,7 +5608,7 @@ void ui_goto(UiScreen s) {
     // Reading words keeps the camera on: a camera just woken gave blank frames, and the
     // sharp picture comes right after the still (the reading step stops it).
     plate_live_stop();   // first: its timer would start the camera again
-    if (s != UI_SCAN_SEED && s != UI_SCAN && s != UI_BACKUP_SCAN && s != UI_PAGE_FOUND && s != UI_PLATE_SCAN && s != UI_DICE_SCAN)
+    if (s != UI_SCAN_SEED && s != UI_SCAN && s != UI_BACKUP_SCAN && s != UI_PAGE_FOUND && s != UI_PLATE_SCAN && s != UI_GRID_SCAN && s != UI_DICE_SCAN)
         scan_stop(s != UI_PAGE_READING);
     if (s != UI_PASSPHRASE) pass_wipe();
     if (s != UI_EXPORT_XPUB && s != UI_MULTISIG_KEY) key_details = false;
@@ -5684,8 +5692,13 @@ void ui_goto(UiScreen s) {
         case UI_PLATE_SCAN: build_plate_scan(); break;
         case UI_PLATE_PHOTO: build_plate_photo(); break;
         case UI_PLATE_NEXT: build_plate_next(); break;
+        case UI_BACKUP_GRID: build_backup_grid(); break;
+        case UI_GRID_GUIDE: build_grid_guide(); break;
+        case UI_GRID_SCAN: build_grid_scan(); break;
+        case UI_GRID_PHOTO: build_grid_photo(); break;
 #else
         case UI_LOAD: case UI_BACKUP_PLATE: case UI_PLATE_GUIDE: case UI_PLATE_SCAN: case UI_PLATE_PHOTO: case UI_PLATE_NEXT:
+        case UI_BACKUP_GRID: case UI_GRID_GUIDE: case UI_GRID_SCAN: case UI_GRID_PHOTO:
         case UI_DICE_GUIDE: case UI_DICE_SCAN: case UI_DICE_PHOTO: case UI_DICE_CHECK:
             break;   // nothing leads there
 #endif

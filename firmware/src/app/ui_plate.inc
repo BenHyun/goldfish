@@ -53,12 +53,15 @@ static void plate_shot_free(PlateShot *s) {
 }
 
 static void dice_wipe();   // ui_dice.inc
+static void grid_wipe();   // ui_grid.inc
+static int grid_n;         // the words read off a metal plate; 0: this is a dot plate
 static void plate_wipe() {
     if (plate_timer) { lv_timer_delete(plate_timer); plate_timer = nullptr; }
     platform_aside_wait();   // it reads the photo
     platform_camera_square(false);
     for (PlateShot &s : plates) plate_shot_free(&s);
     dice_wipe();
+    grid_wipe();
     secure_zero(&plate_result, sizeof(plate_result));
     secure_zero(plate_pic, sizeof(plate_pic));
     secure_zero(plate_ref, sizeof(plate_ref));
@@ -687,10 +690,10 @@ static void plate_use_cb(lv_event_t *e) { plate_to_review((int)(intptr_t)lv_even
 // Back from Check words: to the dots. Words changed there by hand would be read from the dots again.
 static void plate_reopen() {
     nslots = 0;
-    ui_goto(UI_PLATE_NEXT);
+    ui_goto(grid_n ? UI_GRID_PHOTO : UI_PLATE_NEXT);
 }
 static void plate_from_review() {
-    bool typed = nslots != 12 * plate_taken;
+    bool typed = nslots != (grid_n ? grid_n : 12 * plate_taken);
     for (int i = 0; i < nslots; i++) typed |= slots[i].typed;
     if (typed) ask("Back to the dots?", "The words you changed here are dropped.", "Back", plate_reopen, true);
     else plate_reopen();
