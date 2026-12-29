@@ -643,6 +643,7 @@ static int out_index;
 #define STEADY_DIFF 6       // mean change per pixel between frames (of 255) that counts as moving
 static uint8_t steady_ref[(PREV_W / 4) * (PREV_H / 4)];   // the last preview, small: a picture of the seed, wiped by scan_stop
 static bool steady_have;
+static int steady_last;     // steady_step's last answer
 static bool armed;
 static uint32_t armed_at, steady_since;
 
@@ -874,8 +875,8 @@ static int steady_step() {
             diff += abs(v - steady_ref[k]);
             steady_ref[k] = v;
         }
-    if (!steady_have) { steady_have = true; return -1; }
-    return diff / k;
+    if (!steady_have) { steady_have = true; return steady_last = -1; }
+    return steady_last = diff / k;
 }
 
 static void disarm() {
@@ -920,6 +921,7 @@ static void armed_tick() {
 
 
 static void outline_show(bool read, int w, int h);
+static void live_show(int w, int h);
 static void scan_tick(lv_timer_t *) {
     if (ask_scrim) return;   // a question over the scanner: wait for the answer
     int w, h;
@@ -967,7 +969,10 @@ static void scan_tick(lv_timer_t *) {
         if (scan_mode == SCAN_SEED) {
             view_watch();   // first: this frame's movement or QR counts before the picture is decided
             if (armed) armed_tick();
+        } else if (WIDE) {
+            steady_step();
         }
+        if (WIDE && scan_timer) live_show(w, h);   // not once the picture is being taken
         return;
     }
     if (scan_mode == SCAN_SEED) { steady_step(); handle_seed_payload(p); }
@@ -1050,6 +1055,80 @@ static void outline_show(bool read, int w, int h) {
     }
     lv_line_set_points(outline, outline_pts, 5);
     lv_obj_remove_flag(outline, LV_OBJ_FLAG_HIDDEN);
+}
+
+// Wide: what the scanner is doing, always there beside the picture, and what to
+// do about it. The dots after it move with the frames that were looked at, so
+// they stand still if the scanner does. A status (scan_status) is separate: the
+// result of a code, or why one in view isn't read (its line comes from here, too).
+#define LIVE_SETTLE_MS 250   // a state must last this long to be shown,
+#define LIVE_KEEP_MS 700     // and stays at least this long: no flicker
+#define LIVE_TIP_MS 3000
+enum LiveState { LIVE_LOOK, LIVE_READING, LIVE_DOTS, LIVE_PART, LIVE_UNCLEAR, LIVE_MOVING, LIVE_DARK, LIVE_BRIGHT };
+static lv_obj_t *live_msg, *live_dots, *live_sub;
+static LiveState live_now, live_next;
+static uint32_t live_since, live_next_since, live_dots_at;
+static int live_n;
+
+static LiveState live_state() {
+    if (outline && !lv_obj_has_flag(outline, LV_OBJ_FLAG_HIDDEN)) return LIVE_READING;
+    if (qrscan_dots() > 0) return LIVE_DOTS;
+    const int n = sizeof(steady_ref);
+    int sum = 0, white = 0;
+    for (uint8_t v : steady_ref) { sum += v; white += v >= 250; }
+    if (sum / n < 30) return LIVE_DARK;
+    if (white > n * 6 / 10) return LIVE_BRIGHT;
+    if (steady_last > 2 * STEADY_DIFF) return LIVE_MOVING;
+    if (qrscan_finders() >= 3) return LIVE_UNCLEAR;
+    if (qrscan_finders()) return LIVE_PART;
+    return LIVE_LOOK;
+}
+
+// Why the code outlined isn't read, as far as the picture tells.
+static const char *unread_reason(int w, int h) {
+    int xy[8];
+    if (!qrscan_outline(xy)) return nullptr;
+    int x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (int i = 0; i < 4; i++) {
+        x0 = LV_MIN(x0, xy[2 * i]); x1 = LV_MAX(x1, xy[2 * i]);
+        y0 = LV_MIN(y0, xy[2 * i + 1]); y1 = LV_MAX(y1, xy[2 * i + 1]);
+    }
+    if (x0 < 2 || y0 < 2 || x1 > w - 3 || y1 > h - 3) return "Part of it is out of view";
+    if (steady_last > STEADY_DIFF) return "It moves: hold still";
+    if (LV_MAX(x1 - x0, y1 - y0) < h * 2 / 5) return "It is small: move closer";
+    return "Blurred, or shine or a shadow on it: tilt it a little";
+}
+
+static void live_show(int w, int h) {
+    if (!live_msg) return;
+    const LiveState s = live_state();
+    if (s != live_next) { live_next = s; live_next_since = lv_tick_get(); }
+    if (s != live_now && lv_tick_elaps(live_next_since) >= LIVE_SETTLE_MS && lv_tick_elaps(live_since) >= LIVE_KEEP_MS) {
+        live_now = s;
+        live_since = lv_tick_get();
+    }
+    static const char *const msgs[] = {"Looking for a QR", "QR found, reading", "Dotted QR found, reading", "Part of a QR in view",
+                                       "QR seen, not clear", "Moving too fast", "Too dark", "Too bright"};
+    static const char *const subs[] = {"", "Hold still", "Hold still", "Get all of it in the picture",
+                                       "Hold still, or tilt it a little", "Hold still", "More light on the code",
+                                       "Tilt it away from the light"};
+    static const char *const tips[] = {"Fill the picture with the code", "A little closer, or further away",
+                                       "Turn it: shine and shadows hide a code", "Punched dots can take a few seconds"};
+    const char *msg = msgs[live_now], *sub = subs[live_now];
+    if (live_now == LIVE_LOOK) {
+        const uint32_t t = lv_tick_elaps(live_since) / LIVE_TIP_MS;
+        if (t) { msg = "No QR found yet"; sub = tips[(t - 1) % 4]; }
+        if (t && qrscan_dots() < 0 && t % 2) sub = "Out of memory for dotted codes: restart the device";
+    }
+    if (strcmp(lv_label_get_text(live_msg), msg)) lv_label_set_text_static(live_msg, msg);
+    if (strcmp(lv_label_get_text(live_sub), sub)) lv_label_set_text_static(live_sub, sub);
+    if (lv_tick_elaps(live_dots_at) >= 300) {
+        live_dots_at = lv_tick_get();
+        static const char *const dots[] = {"\xC2\xB7", "\xC2\xB7 \xC2\xB7", "\xC2\xB7 \xC2\xB7 \xC2\xB7"};
+        lv_label_set_text_static(live_dots, dots[++live_n % 3]);
+    }
+    const char *why = unread_said ? unread_reason(w, h) : nullptr;
+    if (why && strcmp(lv_label_get_text(scan_sub), why)) lv_label_set_text(scan_sub, why);
 }
 
 // Viewfinder corner brackets around the target area of the preview.
@@ -1177,6 +1256,20 @@ static void build_scan(ScanMode mode) {
     }
     scan_hints = nullptr;
     shutter = hold_tip = nullptr;
+    live_msg = nullptr;
+    if (WIDE) {
+        live_msg = text(scr, "Starting the camera", &inter_15, TEXT, LV_TEXT_ALIGN_CENTER);
+        live_dots = text(scr, "", &inter_15, ACCENT, LV_TEXT_ALIGN_CENTER);
+        live_sub = text(scr, "", &inter_13, TEXT_2, LV_TEXT_ALIGN_CENTER);
+        lv_obj_t *rows[] = {live_msg, live_dots, live_sub};
+        for (lv_obj_t *l : rows) lv_obj_set_width(l, AW);
+        lv_label_set_long_mode(live_sub, LV_LABEL_LONG_WRAP);
+        lv_obj_align(live_msg, LV_ALIGN_TOP_MID, SX, BAR + 4);
+        lv_obj_align(live_dots, LV_ALIGN_TOP_MID, SX, BAR + 17);
+        lv_obj_align(live_sub, LV_ALIGN_TOP_MID, SX, BAR + 38);
+        live_now = live_next = LIVE_LOOK;
+        live_since = live_next_since = lv_tick_get();
+    }
     if (seed) {
         // a camera's shutter: an accent disc in a ring that fills, once tapped, as the view holds still
         shutter = lv_obj_create(scr);

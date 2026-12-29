@@ -45,6 +45,7 @@ static int qw, qh;
 static int no_code;      // frames in a row without a solid code
 static int finders;
 static bool located;
+static bool dots_seen;   // the last search found a code's corner patterns
 static int outline[8];
 
 // k_quirc gives every mode the QR's segments use, one bit each.
@@ -119,6 +120,7 @@ bool qrscan_init(int width, int height) {
     if (!search) search = search_new(s);
     qw = width; qh = height;
     no_code = 0;
+    dots_seen = false;
     return true;
 }
 
@@ -159,6 +161,7 @@ static bool read_dots(bool wanted, QrPayload *out) {
     const int side = search->side, x0 = (qw - side) / 2, y0 = (qh - side) / 2;
     uint8_t *sq = dot_qr_frame(search->dots);
     bool found = false;
+    dots_seen = search->found;
     uint8_t *img = wanted && search->found ? k_quirc_begin(q, nullptr, nullptr) : nullptr;
     if (img) {
         memset(img, 255, size_t(qw) * qh);
@@ -181,7 +184,7 @@ bool qrscan_frame(const uint8_t *gray, QrPayload *out) {
     finders = q->num_capstones;
     located = k_quirc_count(q) > 0;
     bool found = read_codes(out);
-    if (located) no_code = 0;
+    if (located) { no_code = 0; dots_seen = false; }
     else if (no_code < NO_CODE) no_code++;
     // no outline for dots: it would be the drawn code's
     if (search && search->state == IDLE && no_code >= NO_CODE) look_for_dots(gray);
@@ -192,6 +195,7 @@ bool qrscan_frame(const uint8_t *gray, QrPayload *out) {
 }
 
 int qrscan_finders() { return finders; }
+int qrscan_dots() { return q && !search ? -1 : dots_seen; }
 bool qrscan_outline(int xy[8]) {
     if (!located) return false;
     memcpy(xy, outline, sizeof(outline));
@@ -202,6 +206,7 @@ void qrscan_free() {
     k_quirc_destroy(q);   // both wipe what they hold
     q = nullptr;
     search_drop();
+    dots_seen = false;
     finders = 0;
     located = false;
 }

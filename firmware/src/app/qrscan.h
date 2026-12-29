@@ -23,6 +23,10 @@ bool qrscan_init(int width, int height);
 bool qrscan_frame(const uint8_t *gray, QrPayload *out);
 // QR finder patterns (the three corner squares) seen in the last frame, decoded or not.
 int qrscan_finders();
+// Codes made of separate dots, for decoders that look for them: 1 if the last
+// look found one's corner patterns (read or not), 0 if none, -1 if they can't
+// be looked for, out of memory.
+int qrscan_dots();
 // The last frame's QR code, read or not, as its four corners in the frame
 // (x, y each, around the code): the scan screens draw its outline. The code
 // that was read, else the first one seen. False if the frame held none.
