@@ -13,6 +13,7 @@ import pytest
 
 from device import BINARY, FIRMWARE
 from flows import load_by_qr
+from hostwallet import seedqr
 
 MNEMONIC = "crew marble private differ race truly blush basket crater affair prepare unique"
 DEMO_PAGE = FIRMWARE / "sim" / "samples" / "handwritten_page_demo.png"
@@ -116,3 +117,18 @@ def test_written_words_go_when_the_list_is_left(dev):
         dev.back()
     dev.wait(300)
     assert words_in(lvgl_pool(dev)) == []
+
+
+def test_a_seedqr_shown_to_the_wallet_scanner_goes_too(dev):
+    """With a seed loaded, Scan QR turns a seed away. It tried it as a
+    descriptor and as an address first, and their copies outlived Forget."""
+    load_by_qr(dev, MNEMONIC)
+    dev.tap("Scan QR")
+    dev.scan(seedqr(MNEMONIC))
+    assert "That's a seed" in dev.texts()
+    digits = seedqr(MNEMONIC)[:12].encode()
+    copies = [lambda n: n == "text_a", lambda n: n == "check"]
+    assert not any(digits in memory(dev, c) for c in copies)
+    dev.back()
+    forget(dev)
+    assert not any(any(memory(dev, c)) for c in copies)

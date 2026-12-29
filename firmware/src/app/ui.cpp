@@ -861,6 +861,11 @@ static void handle_ur(QrPayload &p) {
 // decides which message a QR that is none of them gets.
 static void handle_wallet_payload(QrPayload &p) {
     static uint8_t raw[sizeof(QrPayload::data) * 3 / 4];   // one QR of base64
+    // First: what tries it as something else keeps a copy, past Forget seed.
+    SeedEntropy e;
+    SeedQrResult seed = seedqr_decode(p.data, p.len, p.mode == QR_MODE_BYTE, &e);
+    seedqr_wipe(&e);
+    if (seed != SEEDQR_NOT_SEEDQR) { scan_status("That's a seed", "A seed is already loaded", AMBER); return; }
     if (starts_with_ci(p, "ur:")) { handle_ur(p); return; }
     if (starts_with_ci(p, "cHNidP")) {
         // libwally wants a C string without line breaks: drop whitespace in place.
@@ -891,11 +896,7 @@ static void handle_wallet_payload(QrPayload &p) {
     if (r == ADDR_UNSUPPORTED) { scan_status("Not supported yet", "Only bc1q addresses for now", AMBER); return; }
     if (r == ADDR_NEEDS_DESCRIPTOR) { scan_status("Multisig address", "Scan the descriptor first", AMBER); return; }
 
-    SeedEntropy e;
-    bool seed = seedqr_decode(p.data, p.len, p.mode == QR_MODE_BYTE, &e) == SEEDQR_OK;
-    seedqr_wipe(&e);
-    if (seed) scan_status("That's a seed", "A seed is already loaded", AMBER);
-    else scan_status("Nothing to sign or verify", "Show a transaction or an address", AMBER);
+    scan_status("Nothing to sign or verify", "Show a transaction or an address", AMBER);
 }
 
 static void handle_confirm_payload(QrPayload &p);
@@ -2048,6 +2049,8 @@ static void build_network() {
 static void wipe_cb(lv_event_t *) {
     psbt_clear();
     multisig_clear();
+    multisig_text_wipe();
+    secure_zero(&check, sizeof(check));
     wallet_wipe();
     loaded_child[0] = 0;
     ui_goto(UI_HOME);
