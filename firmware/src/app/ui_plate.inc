@@ -228,7 +228,7 @@ static void build_plate_guide() {
     static const uint16_t example[] = {1020, 2016, 1791, 2040, 1984, 1534, 2032, 1920, 1020, 2016, 1791, 2041};
     static const PlateArt art = {17, example};
     lv_obj_t *scr = screen();
-    topbar(scr, "Scan dot plate", to_home_cb);
+    topbar(scr, "Dot plate", [](lv_event_t *) { ui_goto(LOAD_FROM); });
     plate_art(scr, &art, 24, BAR + 10);
     constexpr int X = 272, TW = W - X - M;
     static const char *const lines[] = {"A plate punched as Back up, Dot plate shows it.",
@@ -670,7 +670,7 @@ static void plate_from_review() {
 
 static void plate_drop() {
     page_flow_wipe();
-    ui_goto(UI_HOME);
+    ui_goto(LOAD_FROM);
 }
 static void plate_drop_cb(lv_event_t *) {
     ask("Discard the photos?", "What was read from the plate is forgotten.", "Discard", plate_drop, true);

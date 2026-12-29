@@ -133,6 +133,12 @@ static void to_menu_cb(lv_event_t *) { ui_goto(UI_WALLET_OPTIONS); }
 static void to_wallet_cb(lv_event_t *) { ui_goto(UI_WALLET); }
 static void go_cb_multisig(lv_event_t *) { ui_goto(UI_MULTISIG_OPTIONS); }
 static void to_home_cb(lv_event_t *) { ui_goto(UI_HOME); }
+// Where the ways to load a seed start, and where Back from them leads.
+#ifdef GOLDFISH_PLATE
+constexpr UiScreen LOAD_FROM = UI_LOAD;
+#else
+constexpr UiScreen LOAD_FROM = UI_HOME;
+#endif
 #define GO(s) ((void *)(intptr_t)(s))
 
 // Wide screen: the content goes in a column at the left, and place_bottom and
@@ -544,6 +550,16 @@ static void build_home() {
     lv_obj_update_layout(radios);
     lv_obj_align_to(usb, radios, LV_ALIGN_OUT_RIGHT_MID, 7, 0);
 #endif
+#ifdef GOLDFISH_PLATE
+    // More ways to load a seed than Home has room for: they are on a screen of their own.
+    lv_obj_t *load = btn_primary(scr, ICON_WALLET "   Load mnemonic", go_cb, GO(UI_LOAD));
+    lv_obj_t *create = btn_ghost(scr, ICON_DICE "   New mnemonic", new_seed_cb, nullptr, TEXT);
+    lv_obj_set_size(load, HALF_W, 64);
+    lv_obj_set_size(create, HALF_W, 64);
+    lv_obj_set_style_bg_opa(create, LV_OPA_COVER, 0);
+    lv_obj_align(load, LV_ALIGN_CENTER, W / 4 - M / 2, -37);
+    lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 37);
+#else
     // Loading a seed you have: scan it or type it, grouped at the bottom.
     lv_obj_t *words = btn_ghost(scr, ICON_KEYBOARD "   Enter words", restore_cb, nullptr, TEXT);
     lv_obj_set_height(words, 48);
@@ -559,15 +575,6 @@ static void build_home() {
     }
     // Making a new seed is a different job, so it sits apart and quieter.
     lv_obj_t *create = quiet_link(scr, ICON_DICE "  Create new seed", new_seed_cb, nullptr);
-#ifdef GOLDFISH_PLATE
-    lv_obj_t *plate = btn_ghost(scr, ICON_CAMERA "   Scan dot plate", go_cb, GO(UI_PLATE_GUIDE), TEXT);
-    lv_obj_set_size(plate, HALF_W, 56);
-    lv_obj_set_style_bg_opa(plate, LV_OPA_COVER, 0);
-    lv_obj_align(scan, LV_ALIGN_CENTER, W / 4 - M / 2, -88);
-    lv_obj_align(plate, LV_ALIGN_CENTER, W / 4 - M / 2, -24);
-    lv_obj_align(words, LV_ALIGN_CENTER, W / 4 - M / 2, 40);
-    lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 88);
-#else
     if (WIDE) lv_obj_align(create, LV_ALIGN_CENTER, W / 4 - M / 2, 68);
     else lv_obj_align(create, LV_ALIGN_BOTTOM_MID, 0, -4);
 #endif
@@ -576,6 +583,31 @@ static void build_home() {
 #endif
     show(scr);
 }
+
+#ifdef GOLDFISH_PLATE
+static void build_load() {
+    lv_obj_t *scr = screen();
+    topbar(scr, "Load mnemonic", to_home_cb);
+    struct Row { const char *icon, *title, *sub; lv_event_cb_t cb; void *ud; };
+    const Row rows[] = {
+        {ICON_QR, "SeedQR", "Printed, dotted or punched. Written words, too", go_cb, GO(UI_SCAN_SEED)},
+        {ICON_HASH, "Dot plate", "Dots in a blank 50 mm plate", go_cb, GO(UI_PLATE_GUIDE)},
+        {ICON_KEYBOARD, "Enter words", "On the keyboard", restore_cb, nullptr},
+    };
+    constexpr int RH = 66, n = sizeof(rows) / sizeof(*rows);
+    lv_obj_t *c = card(scr, LW, n * RH + n - 1);
+    lv_obj_set_style_pad_all(c, 0, 0);
+    lv_obj_set_style_clip_corner(c, true, 0);
+    lv_obj_align(c, LV_ALIGN_TOP_MID, 0, BAR + 12);
+    for (int i = 0; i < n; i++) {
+        if (i) divider(c, i * (RH + 1) - 1);
+        lv_obj_t *r = list_row(c, rows[i].icon, rows[i].title, rows[i].sub, rows[i].cb, rows[i].ud);
+        lv_obj_set_height(r, RH);
+        lv_obj_align(r, LV_ALIGN_TOP_MID, 0, i * (RH + 1));
+    }
+    show(scr);
+}
+#endif
 
 // ---------------------------------------------------------------- scanning
 #ifdef GOLDFISH_WIDE
@@ -1003,7 +1035,7 @@ static void scan_back_cb(lv_event_t *) {
     }
     scan_stop();
     ur_decoder_reset(&ur_dec);
-    ui_goto(scan_mode == SCAN_SEED ? UI_HOME : scan_mode == SCAN_CONFIRM ? UI_BACKUP_BLOCK
+    ui_goto(scan_mode == SCAN_SEED ? LOAD_FROM : scan_mode == SCAN_CONFIRM ? UI_BACKUP_BLOCK
             : ms_scan ? UI_MULTISIG_OPTIONS : UI_WALLET);
 }
 
@@ -2659,7 +2691,7 @@ static void kb_cb(lv_event_t *e) {
 
 static void words_leave() {
     if (drawing) to_new_seed_cb(nullptr);
-    else ui_goto(UI_HOME);
+    else ui_goto(LOAD_FROM);
 }
 static void words_back_cb(lv_event_t *) {
     if (edit_slot >= 0) { edit_slot = -1; word_prefix[0] = 0; ui_goto(UI_PAGE_REVIEW); return; }   // back to the list
@@ -5543,7 +5575,7 @@ void ui_goto(UiScreen s) {
     if (s != UI_VERIFY_RESULT && verify_timer) { lv_timer_delete(verify_timer); verify_timer = nullptr; }
     if (s != UI_PAGE_READING && page_timer) { lv_timer_delete(page_timer); page_timer = nullptr; }
     if (s != UI_PSBT_SIGNED && anim_timer) { lv_timer_delete(anim_timer); anim_timer = nullptr; }
-    bool no_seed_yet = s == UI_HOME || s == UI_UPDATE || s == UI_SCAN_SEED || seed_entry_screen(s);
+    bool no_seed_yet = s == UI_HOME || s == UI_LOAD || s == UI_UPDATE || s == UI_SCAN_SEED || seed_entry_screen(s);
     if (!no_seed_yet && !backup_screen(s) && !wallet_has_seed()) s = UI_HOME;
     if (no_seed_yet && wallet_has_seed()) { new_seed_wipe(); s = UI_WALLET; }
     current = s;
@@ -5593,13 +5625,14 @@ void ui_goto(UiScreen s) {
         case UI_PAGE_WORD: build_page_word(); break;
         case UI_UPDATE: build_update(); break;
 #ifdef GOLDFISH_PLATE
+        case UI_LOAD: build_load(); break;
         case UI_BACKUP_PLATE: build_backup_plate(); break;
         case UI_PLATE_GUIDE: build_plate_guide(); break;
         case UI_PLATE_SCAN: build_plate_scan(); break;
         case UI_PLATE_PHOTO: build_plate_photo(); break;
         case UI_PLATE_NEXT: build_plate_next(); break;
 #else
-        case UI_BACKUP_PLATE: case UI_PLATE_GUIDE: case UI_PLATE_SCAN: case UI_PLATE_PHOTO: case UI_PLATE_NEXT:
+        case UI_LOAD: case UI_BACKUP_PLATE: case UI_PLATE_GUIDE: case UI_PLATE_SCAN: case UI_PLATE_PHOTO: case UI_PLATE_NEXT:
             break;   // nothing leads there
 #endif
     }

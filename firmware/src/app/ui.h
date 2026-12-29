@@ -37,7 +37,7 @@
 //        words in order, "?" where unread; tap one -> its picture -> Change /
 //        Remove / Add a word before (keyboard, then back to the list) -> "Matches
 //        my backup" once there are 12/24 words with a valid checksum -> Wallet
-//   Home -> Scan dot plate (wide screens only) -> what to show -> the camera, a tap takes the photo
+//   Home -> Load mnemonic -> Dot plate (wide screens only) -> what to show -> the camera, a tap takes the photo
 //        -> the photo, a ring on every dot read (tap to add or remove one; Move grid) with the words beside it
 //        -> a second plate for 24 words, or -> Check words, as above
 //   Home -> New seed (12 words; Seed words 12 | 24 in the three dots' menu) -> dice rolls | coin flips | draw words + coins for the last
@@ -107,6 +107,7 @@ enum UiScreen {
     UI_PLATE_SCAN,       // the camera, and a photo
     UI_PLATE_PHOTO,      // the photo with the dots that were read, to correct
     UI_PLATE_NEXT,       // a second plate, check the dots, or on to the words
+    UI_LOAD,             // the ways to load a seed one has, from Home (with GOLDFISH_PLATE)
     UI_UPDATE,           // restart into the USB bootloader, from the version on Home
 };
 

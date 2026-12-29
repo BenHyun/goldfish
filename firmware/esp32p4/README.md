@@ -10,7 +10,7 @@ right. The simulator shows it when built with `-DGOLDFISH_WIDE`.
 
 It also reads and shows seeds as **dot plates**: a blank 50 mm metal plate with
 one punched dot for each bit of a word's number, twelve words to a plate. Back
-up, Dot plate shows where to punch; Scan dot plate on Home takes a photo, reads
+up, Dot plate shows where to punch; Load mnemonic, Dot plate takes a photo, reads
 it and lets you correct single dots on the photo. The layout is Kern's "blank
 plate", so either device reads the other's. The code is `../src/app/ui_plate.inc`
 (`GOLDFISH_PLATE`; the simulator needs `components/seed_plate` and
